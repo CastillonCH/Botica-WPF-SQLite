@@ -27,7 +27,6 @@
         <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
     </Style>
 
-    <!-- Botones: plano, esquinas redondeadas, transicion de color en hover/pressed -->
     <Style x:Key="Style.BaseButton" TargetType="Button">
         <Setter Property="Background" Value="{StaticResource Brush.Primary}" />
         <Setter Property="Foreground" Value="{StaticResource Brush.White}" />
@@ -171,7 +170,6 @@
         </Style.Triggers>
     </Style>
 
-    <!-- ComboBox / DatePicker / CheckBox: ajustes ligeros sin retemplar (bajo riesgo) -->
     <Style TargetType="ComboBox">
         <Setter Property="Background" Value="{StaticResource Brush.Surface}" />
         <Setter Property="Foreground" Value="{StaticResource Brush.TextPrimary}" />
