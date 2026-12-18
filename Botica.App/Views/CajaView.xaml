@@ -1,0 +1,116 @@
+<UserControl x:Class="Botica.App.Views.CajaView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+    </UserControl.Resources>
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource Style.Mensaje}">
+            <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+        </Border>
+
+        <!-- Sin caja abierta -->
+        <Border Grid.Row="1" Style="{StaticResource Style.Card}" Width="380" Padding="28" VerticalAlignment="Top"
+                HorizontalAlignment="Left"
+                Visibility="{Binding NoHayCajaAbierta, Converter={StaticResource BoolToVisibility}}">
+            <StackPanel>
+                <TextBlock Text="&#xE8C7;" FontFamily="Segoe MDL2 Assets" FontSize="30" Foreground="{StaticResource Brush.Primary}" />
+                <TextBlock Text="La caja está cerrada" Style="{StaticResource Style.Seccion}" FontSize="18" Margin="0,10,0,4" />
+                <TextBlock Text="Cuenta el sencillo con el que empiezas el día y ábrela para poder vender."
+                           Foreground="{StaticResource Brush.TextSecondary}" TextWrapping="Wrap" />
+                <TextBlock Text="Monto de apertura (S/)" Style="{StaticResource Style.Etiqueta}" Margin="0,18,0,4" />
+                <TextBox Text="{Binding MontoAperturaNuevo, UpdateSourceTrigger=PropertyChanged}" Height="38" FontSize="15" />
+                <Button Content="Abrir caja" Command="{Binding AbrirCajaCommand}" Margin="0,16,0,0" Height="40" />
+            </StackPanel>
+        </Border>
+
+        <!-- Caja abierta -->
+        <Grid Grid.Row="1" Visibility="{Binding HayCajaAbierta, Converter={StaticResource BoolToVisibility}}">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="340" />
+            </Grid.ColumnDefinitions>
+
+            <Border Grid.Column="0" Style="{StaticResource Style.Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,12">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <StackPanel>
+                            <TextBlock Text="Movimientos de la caja" Style="{StaticResource Style.Seccion}" Margin="0" />
+                            <TextBlock Foreground="{StaticResource Brush.TextSecondary}" Margin="0,2,0,0"
+                                       Text="{Binding CajaActual.FechaApertura, StringFormat={}Abierta el {0:dd/MM/yyyy} a las {0:HH:mm}}" />
+                        </StackPanel>
+                        <Border Grid.Column="1" Background="{StaticResource Brush.PrimarySoft}" CornerRadius="8" Padding="12,6"
+                                VerticalAlignment="Center">
+                            <TextBlock Text="{Binding CajaActual.MontoApertura, StringFormat={}Apertura: S/ {0:N2}}"
+                                       FontWeight="SemiBold" Foreground="{StaticResource Brush.PrimaryDarker}" />
+                        </Border>
+                    </Grid>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Movimientos}" AutoGenerateColumns="False" IsReadOnly="True">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Hora" Binding="{Binding FechaHora, StringFormat={}{0:HH:mm}}" Width="70" />
+                            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="90" />
+                            <DataGridTextColumn Header="Concepto" Binding="{Binding Concepto}" Width="*" />
+                            <DataGridTextColumn Header="Monto (S/)" Binding="{Binding Monto, StringFormat={}{0:N2}}" Width="100" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+
+            <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <Border Style="{StaticResource Style.Card}" Margin="0,0,0,16">
+                        <StackPanel>
+                            <TextBlock Text="Ingreso o egreso de efectivo" Style="{StaticResource Style.Seccion}" />
+                            <TextBlock Text="Concepto" Style="{StaticResource Style.Etiqueta}" Margin="0,0,0,4" />
+                            <TextBox Text="{Binding ConceptoMovimiento, UpdateSourceTrigger=PropertyChanged}" />
+                            <TextBlock Text="Monto (S/)" Style="{StaticResource Style.Etiqueta}" />
+                            <TextBox Text="{Binding MontoMovimiento, UpdateSourceTrigger=PropertyChanged}" />
+                            <Grid Margin="0,12,0,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <Button Grid.Column="0" Content="Ingreso" Command="{Binding RegistrarIngresoCommand}" Height="34" />
+                                <Button Grid.Column="2" Content="Egreso" Command="{Binding RegistrarEgresoCommand}" Height="34"
+                                        Style="{StaticResource Style.SecondaryButton}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <Border Style="{StaticResource Style.Card}">
+                        <StackPanel>
+                            <TextBlock Text="Cierre de caja" Style="{StaticResource Style.Seccion}" />
+                            <Button Content="Calcular efectivo esperado" Command="{Binding CalcularCierreCommand}" Height="34"
+                                    Style="{StaticResource Style.SecondaryButton}" />
+                            <TextBlock Text="{Binding MontoSistemaCalculado, StringFormat={}Efectivo esperado: S/ {0:N2}, TargetNullValue='Efectivo esperado: pulse Calcular'}"
+                                       FontSize="15" FontWeight="SemiBold" Margin="0,10,0,0" />
+                            <TextBlock Text="Apertura + ventas en efectivo + ingresos − egresos"
+                                       Foreground="{StaticResource Brush.TextSecondary}" FontSize="11" />
+                            <TextBlock Text="Efectivo contado (S/)" Style="{StaticResource Style.Etiqueta}" />
+                            <TextBox Text="{Binding MontoDeclaradoCierre, UpdateSourceTrigger=PropertyChanged}" Height="38" FontSize="15" />
+                            <TextBlock Text="{Binding Diferencia, StringFormat={}Diferencia: S/ {0:N2}, TargetNullValue=''}" Margin="0,8,0,0"
+                                       FontWeight="SemiBold" />
+                            <Button Content="Cerrar caja" Command="{Binding CerrarCajaCommand}" Margin="0,14,0,0" Height="40"
+                                    Style="{StaticResource Style.DangerButton}" />
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+    </Grid>
+</UserControl>

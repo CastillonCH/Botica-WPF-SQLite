@@ -1,0 +1,70 @@
+<UserControl x:Class="Botica.App.Views.VencimientosView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="16" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource Style.Mensaje}">
+            <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+        </Border>
+
+        <StackPanel Grid.Row="1" Orientation="Horizontal" Margin="0,0,0,12">
+            <TextBlock Text="Avisar con" VerticalAlignment="Center" Margin="0,0,8,0" />
+            <TextBox Text="{Binding DiasAnticipacion, UpdateSourceTrigger=PropertyChanged}" Width="70" TextAlignment="Right" />
+            <TextBlock Text="días de anticipación" VerticalAlignment="Center" Margin="8,0,12,0" />
+            <Button Content="Actualizar" Command="{Binding CargarCommand}" Width="110" Style="{StaticResource Style.SecondaryButton}" />
+        </StackPanel>
+
+        <Border Grid.Row="2" Style="{StaticResource Style.Card}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Style.Seccion}"
+                           Text="{Binding ProximosAVencer.Count, StringFormat={}Próximos a vencer ({0} lotes) · véndelos primero o coordina su canje}" />
+                <DataGrid Grid.Row="1" ItemsSource="{Binding ProximosAVencer}" AutoGenerateColumns="False" IsReadOnly="True">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Producto" Binding="{Binding Producto.Nombre}" Width="*" />
+                        <DataGridTextColumn Header="Lote" Binding="{Binding NumeroLote}" Width="110" />
+                        <DataGridTextColumn Header="Vence" Binding="{Binding FechaVencimiento, StringFormat={}{0:dd/MM/yyyy}}" Width="100" />
+                        <DataGridTextColumn Header="Unidades" Binding="{Binding CantidadActual}" Width="80" />
+                    </DataGrid.Columns>
+                </DataGrid>
+            </Grid>
+        </Border>
+
+        <Border Grid.Row="4" Style="{StaticResource Style.Card}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="*" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <TextBlock Style="{StaticResource Style.Seccion}" Foreground="{StaticResource Brush.DangerDark}"
+                           Text="{Binding Vencidos.Count, StringFormat={}Vencidos ({0} lotes) · no se pueden vender}" />
+                <DataGrid Grid.Row="1" ItemsSource="{Binding Vencidos}" SelectedItem="{Binding LoteSeleccionado}"
+                          AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Producto" Binding="{Binding Producto.Nombre}" Width="*" />
+                        <DataGridTextColumn Header="Lote" Binding="{Binding NumeroLote}" Width="110" />
+                        <DataGridTextColumn Header="Venció" Binding="{Binding FechaVencimiento, StringFormat={}{0:dd/MM/yyyy}}" Width="100" />
+                        <DataGridTextColumn Header="Unidades" Binding="{Binding CantidadActual}" Width="80" />
+                    </DataGrid.Columns>
+                </DataGrid>
+                <StackPanel Grid.Row="2" Orientation="Horizontal" Margin="0,10,0,0">
+                    <TextBox Text="{Binding MotivoBaja, UpdateSourceTrigger=PropertyChanged}" Width="280" Margin="0,0,8,0"
+                             ToolTip="Motivo (por ejemplo: vencido, enviado a destrucción, canje con el proveedor)" />
+                    <Button Content="Dar de baja el lote seleccionado" Click="DarDeBaja_Click" Style="{StaticResource Style.DangerButton}"
+                            Padding="14,0" Height="34" />
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class CajaViewModel : ObservableObject
+public partial class CajaViewModel : ViewModelBase, IRequiereUsuario
 {
     private readonly CajaService _service;
     private int _usuarioId;
@@ -32,10 +32,12 @@ public partial class CajaViewModel : ObservableObject
     [ObservableProperty]
     private decimal? montoSistemaCalculado;
 
-    [ObservableProperty]
-    private string mensaje = string.Empty;
-
     public bool HayCajaAbierta => CajaActual is not null;
+
+    /// <summary>Contado menos lo que el sistema espera (positivo = sobra).</summary>
+    public decimal? Diferencia => MontoSistemaCalculado is null ? null : MontoDeclaradoCierre - MontoSistemaCalculado;
+
+    partial void OnMontoDeclaradoCierreChanged(decimal value) => OnPropertyChanged(nameof(Diferencia));
     public bool NoHayCajaAbierta => CajaActual is null;
 
     public CajaViewModel(CajaService service)
@@ -77,13 +79,23 @@ public partial class CajaViewModel : ObservableObject
     {
         if (MontoAperturaNuevo < 0)
         {
-            Mensaje = "El monto de apertura no puede ser negativo.";
+            Error("El monto de apertura no puede ser negativo.");
             return;
         }
 
-        CajaActual = await _service.AbrirCajaAsync(_usuarioId, MontoAperturaNuevo);
+        try
+        {
+            CajaActual = await _service.AbrirCajaAsync(_usuarioId, MontoAperturaNuevo);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Error(ex.Message);
+            await CargarAsync();
+            return;
+        }
+
+        Exito($"Caja abierta con S/ {MontoAperturaNuevo:N2}.");
         MontoAperturaNuevo = 0;
-        Mensaje = string.Empty;
         await CargarMovimientosAsync();
     }
 
@@ -102,14 +114,24 @@ public partial class CajaViewModel : ObservableObject
 
         if (string.IsNullOrWhiteSpace(ConceptoMovimiento) || MontoMovimiento <= 0)
         {
-            Mensaje = "Ingrese un concepto y un monto válido.";
+            Error("Ingrese un concepto y un monto válido.");
             return;
         }
 
-        await _service.RegistrarMovimientoAsync(CajaActual.Id, tipo, ConceptoMovimiento, MontoMovimiento, _usuarioId);
+        try
+        {
+            await _service.RegistrarMovimientoAsync(CajaActual.Id, tipo, ConceptoMovimiento, MontoMovimiento, _usuarioId);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Error(ex.Message);
+            return;
+        }
+
+        Exito($"{(tipo == TipoMovimientoCaja.Ingreso ? "Ingreso" : "Egreso")} de S/ {MontoMovimiento:N2} registrado.");
         ConceptoMovimiento = string.Empty;
         MontoMovimiento = 0;
-        Mensaje = string.Empty;
+        MontoSistemaCalculado = null;
         await CargarMovimientosAsync();
     }
 
@@ -122,6 +144,7 @@ public partial class CajaViewModel : ObservableObject
         }
 
         MontoSistemaCalculado = await _service.CalcularMontoSistemaAsync(CajaActual.Id);
+        OnPropertyChanged(nameof(Diferencia));
     }
 
     [RelayCommand]
@@ -132,10 +155,34 @@ public partial class CajaViewModel : ObservableObject
             return;
         }
 
-        await _service.CerrarCajaAsync(CajaActual.Id, _usuarioId, MontoDeclaradoCierre);
-        Mensaje = "Caja cerrada correctamente.";
+        if (MontoSistemaCalculado is null)
+        {
+            Error("Primero pulse \"Calcular efectivo esperado\" y cuente el dinero.");
+            return;
+        }
+
+        Caja cerrada;
+        try
+        {
+            cerrada = await _service.CerrarCajaAsync(CajaActual.Id, _usuarioId, MontoDeclaradoCierre);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Error(ex.Message);
+            return;
+        }
+
         MontoDeclaradoCierre = 0;
         MontoSistemaCalculado = null;
         await CargarAsync();
+
+        var diferencia = (cerrada.MontoCierreDeclarado ?? 0) - (cerrada.MontoCierreSistema ?? 0);
+        var detalle = diferencia switch
+        {
+            0 => "cuadre exacto",
+            > 0 => $"sobrante de S/ {diferencia:N2}",
+            _ => $"faltante de S/ {-diferencia:N2}"
+        };
+        Exito($"Caja cerrada. Sistema S/ {cerrada.MontoCierreSistema:N2}, contado S/ {cerrada.MontoCierreDeclarado:N2}: {detalle}.");
     }
 }

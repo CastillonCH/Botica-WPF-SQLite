@@ -6,9 +6,11 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class VencimientosViewModel : ObservableObject
+public partial class VencimientosViewModel : ViewModelBase, IRequiereUsuario
 {
     private readonly LoteService _service;
+    private readonly InventarioService _inventarioService;
+    private int _usuarioId;
 
     public ObservableCollection<Lote> ProximosAVencer { get; } = new();
     public ObservableCollection<Lote> Vencidos { get; } = new();
@@ -16,14 +18,28 @@ public partial class VencimientosViewModel : ObservableObject
     [ObservableProperty]
     private int diasAnticipacion = 90;
 
-    public VencimientosViewModel(LoteService service)
+    [ObservableProperty]
+    private Lote? loteSeleccionado;
+
+    [ObservableProperty]
+    private string motivoBaja = "Producto vencido";
+
+    public VencimientosViewModel(LoteService service, InventarioService inventarioService)
     {
         _service = service;
+        _inventarioService = inventarioService;
     }
+
+    public void EstablecerUsuario(int usuarioId) => _usuarioId = usuarioId;
 
     [RelayCommand]
     private async Task CargarAsync()
     {
+        if (DiasAnticipacion < 1)
+        {
+            DiasAnticipacion = 90;
+        }
+
         ProximosAVencer.Clear();
         foreach (var lote in await _service.ObtenerProximosAVencerAsync(DiasAnticipacion))
         {
@@ -35,5 +51,26 @@ public partial class VencimientosViewModel : ObservableObject
         {
             Vencidos.Add(lote);
         }
+    }
+
+    [RelayCommand]
+    private async Task DarDeBajaAsync()
+    {
+        if (LoteSeleccionado is null)
+        {
+            Error("Seleccione un lote vencido.");
+            return;
+        }
+
+        var descripcion = $"{LoteSeleccionado.CantidadActual} unidades de \"{LoteSeleccionado.Producto.Nombre}\" (lote {LoteSeleccionado.NumeroLote})";
+        var error = await _inventarioService.DarDeBajaLoteAsync(LoteSeleccionado.Id, MotivoBaja, _usuarioId);
+        if (error is not null)
+        {
+            Error(error);
+            return;
+        }
+
+        await CargarAsync();
+        Exito($"Se dieron de baja {descripcion}.");
     }
 }
