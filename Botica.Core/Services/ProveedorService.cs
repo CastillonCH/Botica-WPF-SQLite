@@ -6,16 +6,17 @@ namespace Botica.Core.Services;
 
 public class ProveedorService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public ProveedorService(BoticaDbContext dbContext)
+    public ProveedorService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
     public async Task<List<Proveedor>> ObtenerTodosAsync(string? textoBusqueda = null)
     {
-        var query = _dbContext.Proveedores.AsQueryable();
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var query = db.Proveedores.AsQueryable();
 
         if (!string.IsNullOrWhiteSpace(textoBusqueda))
         {
@@ -28,43 +29,45 @@ public class ProveedorService
 
     public async Task GuardarAsync(Proveedor proveedor)
     {
+        await using var db = await _fabrica.CreateDbContextAsync();
         if (proveedor.Id == 0)
         {
-            _dbContext.Proveedores.Add(proveedor);
+            db.Proveedores.Add(proveedor);
         }
         else
         {
-            _dbContext.Proveedores.Update(proveedor);
+            db.Proveedores.Update(proveedor);
         }
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task<bool> EliminarAsync(int id)
     {
-        var proveedor = await _dbContext.Proveedores.FindAsync(id);
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var proveedor = await db.Proveedores.FindAsync(id);
         if (proveedor is null)
         {
             return false;
         }
 
-        _dbContext.Proveedores.Remove(proveedor);
+        db.Proveedores.Remove(proveedor);
 
         try
         {
-            await _dbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
             return true;
         }
         catch (DbUpdateException)
         {
-            _dbContext.Entry(proveedor).State = EntityState.Unchanged;
             return false;
         }
     }
 
     public async Task<List<Compra>> ObtenerHistorialComprasAsync(int proveedorId)
     {
-        return await _dbContext.Compras
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Compras
             .Where(c => c.ProveedorId == proveedorId)
             .OrderByDescending(c => c.FechaCompra)
             .ToListAsync();

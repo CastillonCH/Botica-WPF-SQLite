@@ -7,20 +7,32 @@ namespace Botica.Core.Services;
 
 public class CajaService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public CajaService(BoticaDbContext dbContext)
+    public CajaService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
-    public Task<Caja?> ObtenerCajaAbiertaAsync()
+    public async Task<Caja?> ObtenerCajaAbiertaAsync()
     {
-        return _dbContext.Cajas.FirstOrDefaultAsync(c => c.Estado == EstadoCaja.Abierta);
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Cajas.AsNoTracking().FirstOrDefaultAsync(c => c.Estado == EstadoCaja.Abierta);
     }
 
     public async Task<Caja> AbrirCajaAsync(int usuarioId, decimal montoApertura)
     {
+        if (montoApertura < 0)
+        {
+            throw new InvalidOperationException("El monto de apertura no puede ser negativo.");
+        }
+
+        await using var db = await _fabrica.CreateDbContextAsync();
+        if (await db.Cajas.AnyAsync(c => c.Estado == EstadoCaja.Abierta))
+        {
+            throw new InvalidOperationException("Ya hay una caja abierta.");
+        }
+
         var caja = new Caja
         {
             UsuarioAperturaId = usuarioId,
@@ -28,8 +40,8 @@ public class CajaService
             Estado = EstadoCaja.Abierta
         };
 
-        _dbContext.Cajas.Add(caja);
-        await _dbContext.SaveChangesAsync();
+        db.Cajas.Add(caja);
+        await db.SaveChangesAsync();
 
         return caja;
     }
@@ -37,35 +49,52 @@ public class CajaService
     public async Task RegistrarMovimientoAsync(int cajaId, TipoMovimientoCaja tipo, string concepto, decimal monto,
         int usuarioId)
     {
-        _dbContext.MovimientosCaja.Add(new MovimientoCaja
+        if (monto <= 0)
+        {
+            throw new InvalidOperationException("El monto debe ser mayor a cero.");
+        }
+
+        if (string.IsNullOrWhiteSpace(concepto))
+        {
+            throw new InvalidOperationException("Escriba el concepto del movimiento.");
+        }
+
+        await using var db = await _fabrica.CreateDbContextAsync();
+        if (!await db.Cajas.AnyAsync(c => c.Id == cajaId && c.Estado == EstadoCaja.Abierta))
+        {
+            throw new InvalidOperationException("La caja ya está cerrada.");
+        }
+
+        db.MovimientosCaja.Add(new MovimientoCaja
         {
             CajaId = cajaId,
             Tipo = tipo,
-            Concepto = concepto,
+            Concepto = concepto.Trim(),
             Monto = monto,
             UsuarioId = usuarioId
         });
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task<decimal> CalcularMontoSistemaAsync(int cajaId)
     {
-        var caja = await _dbContext.Cajas.FirstAsync(c => c.Id == cajaId);
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var caja = await db.Cajas.FirstAsync(c => c.Id == cajaId);
 
         // SQLite no soporta SUM sobre columnas decimal a nivel de SQL: se trae la
         // lista y se suma en memoria.
-        var ingresos = (await _dbContext.MovimientosCaja
+        var ingresos = (await db.MovimientosCaja
             .Where(m => m.CajaId == cajaId && m.Tipo == TipoMovimientoCaja.Ingreso)
             .Select(m => m.Monto)
             .ToListAsync()).Sum();
 
-        var egresos = (await _dbContext.MovimientosCaja
+        var egresos = (await db.MovimientosCaja
             .Where(m => m.CajaId == cajaId && m.Tipo == TipoMovimientoCaja.Egreso)
             .Select(m => m.Monto)
             .ToListAsync()).Sum();
 
-        var ventasEfectivo = (await _dbContext.Ventas
+        var ventasEfectivo = (await db.Ventas
             .Where(v => v.CajaId == cajaId && v.Estado == EstadoVenta.Emitida && v.MetodoPago == MetodoPago.Efectivo)
             .Select(v => v.Total)
             .ToListAsync()).Sum();
@@ -75,7 +104,18 @@ public class CajaService
 
     public async Task<Caja> CerrarCajaAsync(int cajaId, int usuarioCierreId, decimal montoDeclarado)
     {
-        var caja = await _dbContext.Cajas.FirstAsync(c => c.Id == cajaId);
+        await using var db = await _fabrica.CreateDbContextAsync();
+        if (montoDeclarado < 0)
+        {
+            throw new InvalidOperationException("El monto contado no puede ser negativo.");
+        }
+
+        var caja = await db.Cajas.FirstAsync(c => c.Id == cajaId);
+        if (caja.Estado == EstadoCaja.Cerrada)
+        {
+            throw new InvalidOperationException("La caja ya está cerrada.");
+        }
+
         var montoSistema = await CalcularMontoSistemaAsync(cajaId);
 
         caja.MontoCierreSistema = montoSistema;
@@ -84,14 +124,15 @@ public class CajaService
         caja.FechaCierre = DateTime.Now;
         caja.Estado = EstadoCaja.Cerrada;
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         return caja;
     }
 
     public async Task<List<MovimientoCaja>> ObtenerMovimientosAsync(int cajaId)
     {
-        return await _dbContext.MovimientosCaja
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.MovimientosCaja
             .Where(m => m.CajaId == cajaId)
             .OrderByDescending(m => m.FechaHora)
             .ToListAsync();

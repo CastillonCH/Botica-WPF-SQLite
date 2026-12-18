@@ -1,65 +1,109 @@
 using Botica.Core.Data;
 using Botica.Core.Entities;
+using Botica.Core.Enums;
+using Botica.Core.Reglas;
 using Microsoft.EntityFrameworkCore;
 
 namespace Botica.Core.Services;
 
 public class UsuarioService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public UsuarioService(BoticaDbContext dbContext)
+    public UsuarioService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
     public async Task<List<Usuario>> ObtenerTodosAsync()
     {
-        return await _dbContext.Usuarios.OrderBy(u => u.NombreCompleto).ToListAsync();
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Usuarios.OrderBy(u => u.NombreCompleto).ToListAsync();
     }
 
     public async Task<string?> GuardarAsync(Usuario usuario, string? nuevaContrasena)
     {
-        if (usuario.Id == 0)
+        usuario.NombreUsuario = usuario.NombreUsuario?.Trim().ToLowerInvariant() ?? string.Empty;
+        usuario.NombreCompleto = usuario.NombreCompleto?.Trim() ?? string.Empty;
+        usuario.Email = string.IsNullOrWhiteSpace(usuario.Email) ? null : usuario.Email.Trim();
+
+        if (usuario.NombreUsuario.Length < 3 || usuario.NombreCompleto.Length == 0)
         {
-            if (string.IsNullOrWhiteSpace(nuevaContrasena))
+            return "Escriba el nombre completo y un usuario de al menos 3 letras.";
+        }
+
+        if (usuario.Id == 0 || !string.IsNullOrEmpty(nuevaContrasena))
+        {
+            var error = Contrasenas.Validar(nuevaContrasena);
+            if (error is not null)
             {
-                return "La contraseña es obligatoria para un usuario nuevo.";
+                return usuario.Id == 0 && string.IsNullOrEmpty(nuevaContrasena)
+                    ? "La contraseña es obligatoria para un usuario nuevo."
+                    : error;
             }
-
-            usuario.PasswordHash = PasswordHasher.Hash(nuevaContrasena);
-            _dbContext.Usuarios.Add(usuario);
-        }
-        else
-        {
-            if (!string.IsNullOrWhiteSpace(nuevaContrasena))
-            {
-                usuario.PasswordHash = PasswordHasher.Hash(nuevaContrasena);
-            }
-
-            _dbContext.Usuarios.Update(usuario);
         }
 
-        try
-        {
-            await _dbContext.SaveChangesAsync();
-            return null;
-        }
-        catch (DbUpdateException)
+        await using var db = await _fabrica.CreateDbContextAsync();
+
+        if (await db.Usuarios.AnyAsync(u => u.Id != usuario.Id && u.NombreUsuario.ToLower() == usuario.NombreUsuario))
         {
             return "Ya existe un usuario con ese nombre de usuario.";
         }
+
+        if (usuario.Id == 0)
+        {
+            usuario.PasswordHash = PasswordHasher.Hash(nuevaContrasena!);
+            db.Usuarios.Add(usuario);
+        }
+        else
+        {
+            var actual = await db.Usuarios.FirstOrDefaultAsync(u => u.Id == usuario.Id);
+            if (actual is null)
+            {
+                return "El usuario ya no existe.";
+            }
+
+            if (actual.Rol == RolUsuario.Administrador && usuario.Rol != RolUsuario.Administrador &&
+                !await HayOtroAdministradorActivoAsync(db, usuario.Id))
+            {
+                return "Debe quedar al menos un administrador activo.";
+            }
+
+            actual.NombreUsuario = usuario.NombreUsuario;
+            actual.NombreCompleto = usuario.NombreCompleto;
+            actual.Email = usuario.Email;
+            actual.Rol = usuario.Rol;
+            if (!string.IsNullOrEmpty(nuevaContrasena))
+            {
+                actual.PasswordHash = PasswordHasher.Hash(nuevaContrasena);
+                actual.IntentosFallidos = 0;
+                actual.BloqueadoHasta = null;
+            }
+        }
+
+        await db.SaveChangesAsync();
+        return null;
     }
 
-    public async Task CambiarEstadoAsync(int id)
+    public async Task<string?> CambiarEstadoAsync(int id)
     {
-        var usuario = await _dbContext.Usuarios.FindAsync(id);
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var usuario = await db.Usuarios.FindAsync(id);
         if (usuario is null)
         {
-            return;
+            return null;
+        }
+
+        if (usuario.Activo && usuario.Rol == RolUsuario.Administrador && !await HayOtroAdministradorActivoAsync(db, id))
+        {
+            return "No puede desactivar al único administrador activo.";
         }
 
         usuario.Activo = !usuario.Activo;
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
+        return null;
     }
+
+    private static Task<bool> HayOtroAdministradorActivoAsync(BoticaDbContext db, int excluirId) =>
+        db.Usuarios.AnyAsync(u => u.Id != excluirId && u.Activo && u.Rol == RolUsuario.Administrador);
 }

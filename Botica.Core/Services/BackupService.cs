@@ -1,76 +1,116 @@
 using Botica.Core.Data;
 using Microsoft.Data.Sqlite;
-using Microsoft.EntityFrameworkCore;
 
 namespace Botica.Core.Services;
 
 public class BackupService
 {
-    private readonly BoticaDbContext _dbContext;
-
-    public BackupService(BoticaDbContext dbContext)
-    {
-        _dbContext = dbContext;
-    }
+    private const string PrefijoAutomatico = "botica_auto_";
+    private const int AutomaticosConservados = 15;
 
     public static string ObtenerCarpetaRespaldos()
     {
-        var carpeta = Path.Combine(
-            Path.GetDirectoryName(BoticaDbPath.GetDefaultDbPath())!,
-            "Backups");
-
+        var carpeta = Path.Combine(BoticaDbPath.CarpetaDatos, "Backups");
         Directory.CreateDirectory(carpeta);
-
         return carpeta;
     }
 
-    public async Task<string> CrearRespaldoAsync()
+    public Task<string> CrearRespaldoAsync() => CrearAsync($"botica_backup_{DateTime.Now:yyyyMMdd_HHmmss}.db");
+
+    /// <summary>Un respaldo por día al abrir el sistema; conserva los últimos 15.</summary>
+    public async Task RespaldoAutomaticoSiCorrespondeAsync()
     {
-        var nombreArchivo = $"botica_backup_{DateTime.Now:yyyyMMdd_HHmmss}.db";
+        var carpeta = ObtenerCarpetaRespaldos();
+        var hoy = $"{PrefijoAutomatico}{DateTime.Now:yyyyMMdd}";
+        if (Directory.GetFiles(carpeta, hoy + "*.db").Length > 0)
+        {
+            return;
+        }
+
+        await CrearAsync($"{hoy}_{DateTime.Now:HHmmss}.db");
+
+        foreach (var viejo in Directory.GetFiles(carpeta, PrefijoAutomatico + "*.db")
+                     .OrderByDescending(f => f).Skip(AutomaticosConservados))
+        {
+            File.Delete(viejo);
+        }
+    }
+
+    private static Task<string> CrearAsync(string nombreArchivo)
+    {
         var rutaDestino = Path.Combine(ObtenerCarpetaRespaldos(), nombreArchivo);
-
-        var origen = (SqliteConnection)_dbContext.Database.GetDbConnection();
-        var estabaCerrada = origen.State != System.Data.ConnectionState.Open;
-        if (estabaCerrada)
+        return Task.Run(() =>
         {
-            await origen.OpenAsync();
-        }
+            using (var origen = new SqliteConnection(BoticaDbPath.GetDefaultConnectionString()))
+            using (var destino = new SqliteConnection($"Data Source={rutaDestino};Pooling=False"))
+            {
+                origen.Open();
+                destino.Open();
+                origen.BackupDatabase(destino);
+            }
 
-        using var destino = new SqliteConnection($"Data Source={rutaDestino}");
-        destino.Open();
-        origen.BackupDatabase(destino);
-
-        if (estabaCerrada)
-        {
-            await origen.CloseAsync();
-        }
-
-        return rutaDestino;
+            return rutaDestino;
+        });
     }
 
     public List<string> ObtenerRespaldosDisponibles()
     {
         return Directory.GetFiles(ObtenerCarpetaRespaldos(), "*.db")
-            .OrderByDescending(f => f)
+            .OrderByDescending(File.GetLastWriteTime)
             .ToList();
     }
 
-    public async Task RestaurarRespaldoAsync(string rutaRespaldo)
+    /// <summary>
+    /// Reemplaza los datos actuales por los del respaldo. Antes valida el archivo y guarda una copia
+    /// de seguridad. Después hay que reiniciar el sistema.
+    /// </summary>
+    public async Task<string?> RestaurarRespaldoAsync(string rutaRespaldo)
     {
-        var destino = (SqliteConnection)_dbContext.Database.GetDbConnection();
-        var estabaCerrada = destino.State != System.Data.ConnectionState.Open;
-        if (estabaCerrada)
+        if (!File.Exists(rutaRespaldo))
         {
-            await destino.OpenAsync();
+            return "El archivo de respaldo no existe.";
         }
 
-        using var origen = new SqliteConnection($"Data Source={rutaRespaldo}");
-        origen.Open();
-        origen.BackupDatabase(destino);
-
-        if (estabaCerrada)
+        if (!EsRespaldoValido(rutaRespaldo))
         {
-            await destino.CloseAsync();
+            return "El archivo no es un respaldo válido de este sistema.";
         }
+
+        await CrearAsync($"botica_antes_de_restaurar_{DateTime.Now:yyyyMMdd_HHmmss}.db");
+
+        await Task.Run(() =>
+        {
+            SqliteConnection.ClearAllPools();
+            using var origen = new SqliteConnection($"Data Source={rutaRespaldo};Mode=ReadOnly;Pooling=False");
+            using var destino = new SqliteConnection($"{BoticaDbPath.GetDefaultConnectionString()};Pooling=False");
+            origen.Open();
+            destino.Open();
+            origen.BackupDatabase(destino);
+        });
+        SqliteConnection.ClearAllPools();
+
+        return null;
+    }
+
+    private static bool EsRespaldoValido(string ruta)
+    {
+        try
+        {
+            using var conexion = new SqliteConnection($"Data Source={ruta};Mode=ReadOnly;Pooling=False");
+            conexion.Open();
+            using var comando = conexion.CreateCommand();
+            comando.CommandText =
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name IN ('Productos','Ventas','Usuarios')";
+            return Convert.ToInt32(comando.ExecuteScalar()) == 3;
+        }
+        catch (SqliteException)
+        {
+            return false;
+        }
+    }
+
+    public static void CopiarA(string rutaRespaldo, string carpetaDestino)
+    {
+        File.Copy(rutaRespaldo, Path.Combine(carpetaDestino, Path.GetFileName(rutaRespaldo)), overwrite: true);
     }
 }

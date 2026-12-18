@@ -19,6 +19,7 @@ public class BoticaDbContext : DbContext
     public DbSet<MovimientoCaja> MovimientosCaja => Set<MovimientoCaja>();
     public DbSet<Venta> Ventas => Set<Venta>();
     public DbSet<DetalleVenta> DetallesVenta => Set<DetalleVenta>();
+    public DbSet<DetalleVentaLote> DetallesVentaLote => Set<DetalleVentaLote>();
     public DbSet<Proveedor> Proveedores => Set<Proveedor>();
     public DbSet<Lote> Lotes => Set<Lote>();
     public DbSet<Compra> Compras => Set<Compra>();
@@ -137,6 +138,7 @@ public class BoticaDbContext : DbContext
             entity.Property(d => d.PrecioUnitario).HasPrecision(10, 2);
             entity.Property(d => d.Descuento).HasPrecision(10, 2);
             entity.Property(d => d.Subtotal).HasPrecision(10, 2);
+            entity.Property(d => d.CostoUnitario).HasPrecision(10, 2);
 
             entity.HasOne(d => d.Venta)
                 .WithMany(v => v.Detalles)
@@ -149,8 +151,25 @@ public class BoticaDbContext : DbContext
                 .OnDelete(DeleteBehavior.Restrict);
         });
 
+        modelBuilder.Entity<DetalleVentaLote>(entity =>
+        {
+            entity.HasOne(d => d.DetalleVenta)
+                .WithMany(d => d.Lotes)
+                .HasForeignKey(d => d.DetalleVentaId)
+                .OnDelete(DeleteBehavior.Cascade);
+
+            entity.HasOne(d => d.Lote)
+                .WithMany()
+                .HasForeignKey(d => d.LoteId)
+                .OnDelete(DeleteBehavior.Restrict);
+        });
+
+        modelBuilder.Entity<Venta>().HasIndex(v => new { v.Serie, v.Numero }).IsUnique().HasFilter("[Numero] IS NOT NULL");
+
         modelBuilder.Entity<Lote>(entity =>
         {
+            entity.HasIndex(l => new { l.ProductoId, l.FechaVencimiento });
+
             entity.HasOne(l => l.Producto)
                 .WithMany(p => p.Lotes)
                 .HasForeignKey(l => l.ProductoId)

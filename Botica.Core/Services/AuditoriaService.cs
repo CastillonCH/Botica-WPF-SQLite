@@ -7,17 +7,18 @@ namespace Botica.Core.Services;
 
 public class AuditoriaService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public AuditoriaService(BoticaDbContext dbContext)
+    public AuditoriaService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
     public async Task RegistrarAsync(int usuarioId, string tipoEntidad, int entidadId, AccionAuditoria accion,
         string detalle)
     {
-        _dbContext.AuditoriaEventos.Add(new AuditoriaEvento
+        await using var db = await _fabrica.CreateDbContextAsync();
+        db.AuditoriaEventos.Add(new AuditoriaEvento
         {
             UsuarioId = usuarioId,
             TipoEntidad = tipoEntidad,
@@ -26,12 +27,13 @@ public class AuditoriaService
             Detalle = detalle
         });
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task<List<AuditoriaEvento>> ObtenerTodosAsync(int limite = 200)
     {
-        return await _dbContext.AuditoriaEventos
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.AuditoriaEventos
             .Include(a => a.Usuario)
             .OrderByDescending(a => a.FechaHora)
             .Take(limite)

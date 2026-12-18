@@ -10,18 +10,19 @@ public class RecuperacionContrasenaService
 {
     private static readonly TimeSpan VigenciaCodigo = TimeSpan.FromMinutes(15);
 
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
     private readonly ConfiguracionService _configuracionService;
 
-    public RecuperacionContrasenaService(BoticaDbContext dbContext, ConfiguracionService configuracionService)
+    public RecuperacionContrasenaService(IDbContextFactory<BoticaDbContext> fabrica, ConfiguracionService configuracionService)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
         _configuracionService = configuracionService;
     }
 
     public async Task<string?> SolicitarCodigoAsync(string nombreUsuario)
     {
-        var usuario = await _dbContext.Usuarios
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var usuario = await db.Usuarios
             .FirstOrDefaultAsync(u => u.NombreUsuario == nombreUsuario && u.Activo);
 
         if (usuario is null)
@@ -43,7 +44,7 @@ public class RecuperacionContrasenaService
         var codigo = RandomNumberGenerator.GetInt32(100000, 999999).ToString();
         usuario.CodigoRecuperacion = codigo;
         usuario.CodigoRecuperacionExpira = DateTime.Now.Add(VigenciaCodigo);
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         try
         {
@@ -59,7 +60,8 @@ public class RecuperacionContrasenaService
 
     public async Task<string?> RestablecerConCodigoAsync(string nombreUsuario, string codigo, string nuevaContrasena)
     {
-        var usuario = await _dbContext.Usuarios
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var usuario = await db.Usuarios
             .FirstOrDefaultAsync(u => u.NombreUsuario == nombreUsuario && u.Activo);
 
         if (usuario is null || string.IsNullOrWhiteSpace(usuario.CodigoRecuperacion))
@@ -77,15 +79,16 @@ public class RecuperacionContrasenaService
             return "El código ingresado no es correcto.";
         }
 
-        if (string.IsNullOrWhiteSpace(nuevaContrasena) || nuevaContrasena.Length < 4)
+        var error = Reglas.Contrasenas.Validar(nuevaContrasena);
+        if (error is not null)
         {
-            return "La nueva contraseña debe tener al menos 4 caracteres.";
+            return error;
         }
 
         usuario.PasswordHash = PasswordHasher.Hash(nuevaContrasena);
         usuario.CodigoRecuperacion = null;
         usuario.CodigoRecuperacionExpira = null;
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
 
         return null;
     }

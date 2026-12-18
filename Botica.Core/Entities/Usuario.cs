@@ -14,6 +14,8 @@ public class Usuario
     public string? Email { get; set; }
     public string? CodigoRecuperacion { get; set; }
     public DateTime? CodigoRecuperacionExpira { get; set; }
+    public int IntentosFallidos { get; set; }
+    public DateTime? BloqueadoHasta { get; set; }
 
     public ICollection<HistorialAcceso> HistorialAccesos { get; set; } = new List<HistorialAcceso>();
 }

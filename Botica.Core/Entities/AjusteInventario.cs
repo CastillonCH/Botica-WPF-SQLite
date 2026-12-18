@@ -10,6 +10,7 @@ public class AjusteInventario
     public TipoAjusteInventario Tipo { get; set; }
     public int Cantidad { get; set; }
     public string Motivo { get; set; } = string.Empty;
+    public string? NumeroLote { get; set; }
     public int UsuarioId { get; set; }
     public Usuario Usuario { get; set; } = null!;
     public DateTime FechaHora { get; set; } = DateTime.Now;

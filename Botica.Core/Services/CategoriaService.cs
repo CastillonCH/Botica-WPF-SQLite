@@ -6,50 +6,52 @@ namespace Botica.Core.Services;
 
 public class CategoriaService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public CategoriaService(BoticaDbContext dbContext)
+    public CategoriaService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
     public async Task<List<Categoria>> ObtenerTodosAsync()
     {
-        return await _dbContext.Categorias.OrderBy(c => c.Nombre).ToListAsync();
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Categorias.OrderBy(c => c.Nombre).ToListAsync();
     }
 
     public async Task GuardarAsync(Categoria categoria)
     {
+        await using var db = await _fabrica.CreateDbContextAsync();
         if (categoria.Id == 0)
         {
-            _dbContext.Categorias.Add(categoria);
+            db.Categorias.Add(categoria);
         }
         else
         {
-            _dbContext.Categorias.Update(categoria);
+            db.Categorias.Update(categoria);
         }
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task<bool> EliminarAsync(int id)
     {
-        var categoria = await _dbContext.Categorias.FindAsync(id);
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var categoria = await db.Categorias.FindAsync(id);
         if (categoria is null)
         {
             return false;
         }
 
-        _dbContext.Categorias.Remove(categoria);
+        db.Categorias.Remove(categoria);
 
         try
         {
-            await _dbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
             return true;
         }
         catch (DbUpdateException)
         {
-            _dbContext.Entry(categoria).State = EntityState.Unchanged;
             return false;
         }
     }
