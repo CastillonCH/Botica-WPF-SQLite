@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class ProductosViewModel : ObservableObject
+public partial class ProductosViewModel : ViewModelBase, IRequiereUsuario
 {
     private readonly ProductoService _productoService;
     private readonly CategoriaService _categoriaService;
@@ -18,13 +18,14 @@ public partial class ProductosViewModel : ObservableObject
     public ObservableCollection<Laboratorio> LaboratoriosDisponibles { get; } = new();
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EsNuevo))]
     private Producto productoSeleccionado = new();
+
+    /// <summary>El stock solo se escribe al crear; luego cambia con compras, ventas y ajustes.</summary>
+    public bool EsNuevo => ProductoSeleccionado.Id == 0;
 
     [ObservableProperty]
     private string textoBusqueda = string.Empty;
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public ProductosViewModel(ProductoService productoService, CategoriaService categoriaService,
         LaboratorioService laboratorioService)
@@ -74,24 +75,17 @@ public partial class ProductosViewModel : ObservableObject
     [RelayCommand]
     private async Task GuardarAsync()
     {
-        if (string.IsNullOrWhiteSpace(ProductoSeleccionado.Codigo) ||
-            string.IsNullOrWhiteSpace(ProductoSeleccionado.Nombre))
+        var nombre = ProductoSeleccionado.Nombre;
+        var error = await _productoService.GuardarAsync(ProductoSeleccionado, _usuarioId);
+        if (error is not null)
         {
-            Mensaje = "Código y nombre son obligatorios.";
+            Error(error);
             return;
         }
 
-        try
-        {
-            await _productoService.GuardarAsync(ProductoSeleccionado, _usuarioId);
-            Mensaje = string.Empty;
-            await BuscarAsync();
-            Nuevo();
-        }
-        catch (Exception)
-        {
-            Mensaje = "Ya existe un producto con ese código o código de barras.";
-        }
+        await BuscarAsync();
+        Nuevo();
+        Exito($"\"{nombre}\" guardado.");
     }
 
     [RelayCommand]
@@ -103,7 +97,7 @@ public partial class ProductosViewModel : ObservableObject
         }
 
         var eliminado = await _productoService.EliminarAsync(ProductoSeleccionado.Id, _usuarioId);
-        Mensaje = eliminado ? string.Empty : "No se puede eliminar: tiene ventas registradas. Desactívelo en su lugar.";
+        Error(eliminado ? string.Empty : "No se puede eliminar: tiene ventas registradas. Desactívelo en su lugar.");
         await BuscarAsync();
         Nuevo();
     }

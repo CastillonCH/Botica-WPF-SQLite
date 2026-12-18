@@ -1,0 +1,222 @@
+<UserControl x:Class="Botica.App.Views.VentasView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <UserControl.Resources>
+        <BooleanToVisibilityConverter x:Key="BoolToVisibility" />
+        <Style x:Key="Style.Resultados" TargetType="DataGrid" BasedOn="{StaticResource {x:Type DataGrid}}">
+            <Style.Triggers>
+                <Trigger Property="HasItems" Value="False">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+        <Style x:Key="Style.Fila" TargetType="Grid">
+            <Setter Property="Margin" Value="0,3" />
+        </Style>
+    </UserControl.Resources>
+
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" />
+            <ColumnDefinition Width="16" />
+            <ColumnDefinition Width="370" />
+        </Grid.ColumnDefinitions>
+
+        <!-- Izquierda: búsqueda y carrito -->
+        <Grid Grid.Column="0">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border Grid.Row="0" Style="{StaticResource Style.Mensaje}">
+                <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+            </Border>
+
+            <Border Grid.Row="1" Style="{StaticResource Style.Card}" Margin="0,0,0,16">
+                <StackPanel>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="8" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid>
+                            <TextBox x:Name="Buscador" Text="{Binding TextoBusqueda, UpdateSourceTrigger=PropertyChanged}"
+                                     Height="40" FontSize="15" Padding="34,0,8,0" VerticalContentAlignment="Center"
+                                     PreviewKeyDown="Buscador_PreviewKeyDown" />
+                            <TextBlock Text="&#xE721;" FontFamily="Segoe MDL2 Assets" FontSize="15" Margin="12,0,0,0"
+                                       VerticalAlignment="Center" Foreground="{StaticResource Brush.TextSecondary}"
+                                       IsHitTestVisible="False" />
+                        </Grid>
+                        <Button Grid.Column="2" Content="Buscar" Command="{Binding BuscarCommand}" Width="96" Height="40"
+                                Style="{StaticResource Style.SecondaryButton}" />
+                        <Button Grid.Column="4" Content="Agregar" Click="Agregar_Click" Width="96" Height="40" />
+                    </Grid>
+                    <TextBlock Text="Nombre, genérico, laboratorio o código de barras + Enter. Doble clic en un resultado para agregarlo."
+                               Foreground="{StaticResource Brush.TextSecondary}" FontSize="11" Margin="2,6,0,0" />
+
+                    <DataGrid x:Name="Resultados" ItemsSource="{Binding ResultadosBusqueda}" Style="{StaticResource Style.Resultados}"
+                              SelectedItem="{Binding ProductoSeleccionadoBusqueda, Mode=TwoWay}" Margin="0,10,0,0"
+                              AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" MaxHeight="210"
+                              MouseDoubleClick="Agregar_Click" PreviewKeyDown="Resultados_PreviewKeyDown">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Código" Binding="{Binding Codigo}" Width="80" />
+                            <DataGridTextColumn Header="Producto" Binding="{Binding Nombre}" Width="2*" />
+                            <DataGridTextColumn Header="Genérico" Binding="{Binding NombreGenerico}" Width="*" />
+                            <DataGridTextColumn Header="Laboratorio" Binding="{Binding Laboratorio.Nombre}" Width="*" />
+                            <DataGridCheckBoxColumn Header="Receta" Binding="{Binding RequiereReceta}" Width="60" />
+                            <DataGridTextColumn Header="Precio" Binding="{Binding PrecioVenta, StringFormat={}{0:N2}}" Width="70" />
+                            <DataGridTextColumn Header="Disponible" Binding="{Binding StockVendible}" Width="80" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </StackPanel>
+            </Border>
+
+            <Border Grid.Row="2" Style="{StaticResource Style.Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <Grid Margin="0,0,0,10">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <TextBlock Style="{StaticResource Style.Seccion}" Margin="0" VerticalAlignment="Center"
+                                   Text="{Binding Unidades, StringFormat={}Carrito · {0} unidades}" />
+                        <Button Grid.Column="1" Content="Quitar producto" Command="{Binding QuitarDelCarritoCommand}"
+                                Style="{StaticResource Style.SecondaryButton}" Height="32" Padding="12,0" />
+                    </Grid>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Carrito}" SelectedItem="{Binding ItemSeleccionado, Mode=TwoWay}"
+                              AutoGenerateColumns="False" SelectionMode="Single" CanUserAddRows="False">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Producto" Width="*" IsReadOnly="True">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Margin="0,2">
+                                            <StackPanel Orientation="Horizontal">
+                                                <TextBlock Text="{Binding Nombre}" FontWeight="SemiBold" />
+                                                <Border Background="#FEF3C7" CornerRadius="4" Padding="5,0" Margin="8,0,0,0"
+                                                        Visibility="{Binding RequiereReceta, Converter={StaticResource BoolToVisibility}}">
+                                                    <TextBlock Text="Receta" FontSize="10" FontWeight="Bold" Foreground="#92400E" />
+                                                </Border>
+                                            </StackPanel>
+                                            <TextBlock Text="{Binding Detalle}" FontSize="11" Foreground="{StaticResource Brush.TextSecondary}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="P. unit." Binding="{Binding PrecioUnitario, StringFormat={}{0:N2}}" Width="75" IsReadOnly="True" />
+                            <DataGridTemplateColumn Header="Cantidad" Width="85">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding Cantidad, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTemplateColumn Header="Dscto." Width="80">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <TextBox Text="{Binding Descuento, UpdateSourceTrigger=PropertyChanged}" TextAlignment="Right" />
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Stock" Binding="{Binding StockDisponible}" Width="60" IsReadOnly="True" />
+                            <DataGridTextColumn Header="Importe" Binding="{Binding Subtotal, StringFormat={}{0:N2}}" Width="85" IsReadOnly="True" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- Derecha: cobro e historial -->
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <Border Style="{StaticResource Style.Card}" Margin="0,0,0,16">
+                    <StackPanel>
+                        <Grid Style="{StaticResource Style.Fila}">
+                            <TextBlock Text="Op. gravada" Foreground="{StaticResource Brush.TextSecondary}" />
+                            <TextBlock Text="{Binding SubtotalSinIgv, StringFormat={}S/ {0:N2}}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Grid Style="{StaticResource Style.Fila}">
+                            <TextBlock Text="{Binding EtiquetaIgv}" Foreground="{StaticResource Brush.TextSecondary}" />
+                            <TextBlock Text="{Binding Igv, StringFormat={}S/ {0:N2}}" HorizontalAlignment="Right" />
+                        </Grid>
+                        <Border Background="{StaticResource Brush.PrimarySoft}" CornerRadius="10" Padding="14,10" Margin="0,8,0,4">
+                            <Grid>
+                                <TextBlock Text="TOTAL" FontWeight="Bold" VerticalAlignment="Center" Foreground="{StaticResource Brush.PrimaryDarker}" />
+                                <TextBlock Text="{Binding Total, StringFormat={}S/ {0:N2}}" FontSize="28" FontWeight="Bold"
+                                           HorizontalAlignment="Right" Foreground="{StaticResource Brush.PrimaryDarker}" />
+                            </Grid>
+                        </Border>
+
+                        <TextBlock Text="Método de pago" Style="{StaticResource Style.Etiqueta}" />
+                        <ComboBox ItemsSource="{Binding MetodosPago}" SelectedItem="{Binding MetodoPago}" Height="36" />
+
+                        <StackPanel Visibility="{Binding EsEfectivo, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Monto recibido (S/)" Style="{StaticResource Style.Etiqueta}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="8" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBox Text="{Binding MontoRecibido, UpdateSourceTrigger=PropertyChanged}" Height="38" FontSize="15"
+                                         TextAlignment="Right" GotKeyboardFocus="SeleccionarTodo" />
+                                <Button Grid.Column="2" Content="Exacto" Command="{Binding MontoExactoCommand}" Height="38" Padding="12,0"
+                                        Style="{StaticResource Style.SecondaryButton}" />
+                            </Grid>
+                            <Grid Style="{StaticResource Style.Fila}" Margin="0,10,0,0">
+                                <TextBlock Text="Vuelto" FontWeight="SemiBold" VerticalAlignment="Center" />
+                                <TextBlock Text="{Binding Vuelto, StringFormat={}S/ {0:N2}}" FontSize="20" FontWeight="Bold"
+                                           HorizontalAlignment="Right" Foreground="{StaticResource Brush.PrimaryDark}" />
+                            </Grid>
+                        </StackPanel>
+
+                        <Border Background="#FEF3C7" CornerRadius="8" Padding="10,8" Margin="0,10,0,0"
+                                Visibility="{Binding HayReceta, Converter={StaticResource BoolToVisibility}}">
+                            <TextBlock Text="Hay productos que requieren receta médica: verifíquela antes de entregar."
+                                       TextWrapping="Wrap" Foreground="#92400E" FontSize="12" />
+                        </Border>
+
+                        <CheckBox Content="Imprimir ticket" IsChecked="{Binding ImprimirTicket}" Margin="0,12,0,0" />
+                        <Button Content="Cobrar  (F9)" Command="{Binding ConfirmarVentaCommand}" Margin="0,12,0,6" Height="46"
+                                FontSize="15" IsEnabled="{Binding HayCajaAbierta}" />
+                        <Button Content="Nueva venta" Click="NuevaVenta_Click" Height="34" Style="{StaticResource Style.SecondaryButton}" />
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource Style.Card}">
+                    <StackPanel>
+                        <Grid Margin="0,0,0,8">
+                            <TextBlock Text="Ventas de esta caja" Style="{StaticResource Style.Seccion}" Margin="0" />
+                            <TextBlock Text="{Binding TotalVendidoCaja, StringFormat={}S/ {0:N2}}" HorizontalAlignment="Right"
+                                       FontWeight="Bold" Foreground="{StaticResource Brush.PrimaryDark}" />
+                        </Grid>
+                        <DataGrid ItemsSource="{Binding HistorialCajaActual}" SelectedItem="{Binding VentaSeleccionadaHistorial, Mode=TwoWay}"
+                                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single" Height="190">
+                            <DataGrid.Columns>
+                                <DataGridTextColumn Header="N°" Binding="{Binding Numero, StringFormat={}{0:D6}}" Width="65" />
+                                <DataGridTextColumn Header="Hora" Binding="{Binding FechaHora, StringFormat={}{0:HH:mm}}" Width="50" />
+                                <DataGridTextColumn Header="Pago" Binding="{Binding MetodoPago}" Width="*" />
+                                <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat={}{0:N2}}" Width="65" />
+                                <DataGridTextColumn Header="Estado" Binding="{Binding Estado}" Width="70" />
+                            </DataGrid.Columns>
+                        </DataGrid>
+                        <Button Content="Reimprimir ticket" Command="{Binding ReimprimirCommand}" Margin="0,8,0,0" Height="32"
+                                Style="{StaticResource Style.SecondaryButton}" />
+                        <TextBlock Text="Motivo de anulación" Style="{StaticResource Style.Etiqueta}" />
+                        <TextBox Text="{Binding MotivoAnulacion, UpdateSourceTrigger=PropertyChanged}" />
+                        <Button Content="Anular venta seleccionada" Click="Anular_Click" Margin="0,8,0,0" Height="32"
+                                Style="{StaticResource Style.DangerButton}" />
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</UserControl>

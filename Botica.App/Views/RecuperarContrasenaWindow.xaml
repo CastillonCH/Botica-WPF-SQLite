@@ -54,8 +54,9 @@
                         Style="{StaticResource Style.SecondaryButton}" />
             </StackPanel>
 
-            <TextBlock Text="{Binding Mensaje}" Foreground="{StaticResource Brush.Primary}" TextWrapping="Wrap"
-                       Margin="0,16,0,0" />
+            <Border Margin="0,16,0,0" Style="{StaticResource Style.Mensaje}">
+                    <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+                </Border>
         </StackPanel>
     </ScrollViewer>
 </Window>

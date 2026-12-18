@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class ComprasViewModel : ObservableObject
+public partial class ComprasViewModel : ViewModelBase, IRequiereUsuario
 {
     private readonly ProductoService _productoService;
     private readonly ProveedorService _proveedorService;
@@ -32,9 +32,6 @@ public partial class ComprasViewModel : ObservableObject
 
     [ObservableProperty]
     private ItemCarritoCompra? itemSeleccionado;
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public decimal Total => Carrito.Sum(i => i.Subtotal);
 
@@ -62,7 +59,7 @@ public partial class ComprasViewModel : ObservableObject
     private async Task BuscarAsync()
     {
         ResultadosBusqueda.Clear();
-        foreach (var producto in await _productoService.ObtenerTodosAsync(TextoBusqueda))
+        foreach (var producto in (await _productoService.ObtenerTodosAsync(TextoBusqueda)).Where(p => p.Activo))
         {
             ResultadosBusqueda.Add(producto);
         }
@@ -109,19 +106,19 @@ public partial class ComprasViewModel : ObservableObject
     {
         if (ProveedorSeleccionado is null)
         {
-            Mensaje = "Seleccione un proveedor.";
+            Error("Seleccione un proveedor.");
             return;
         }
 
         if (Carrito.Count == 0)
         {
-            Mensaje = "Agregue al menos un producto.";
+            Error("Agregue al menos un producto.");
             return;
         }
 
         if (Carrito.Any(i => string.IsNullOrWhiteSpace(i.NumeroLote)))
         {
-            Mensaje = "Todos los productos deben tener número de lote.";
+            Error("Todos los productos deben tener número de lote.");
             return;
         }
 
@@ -146,9 +143,19 @@ public partial class ComprasViewModel : ObservableObject
             });
         }
 
-        await _compraService.RegistrarCompraAsync(compra);
-        Mensaje = "Compra registrada correctamente.";
+        try
+        {
+            await _compraService.RegistrarCompraAsync(compra);
+        }
+        catch (InvalidOperationException ex)
+        {
+            Error(ex.Message);
+            return;
+        }
+
+        var unidades = Carrito.Sum(i => i.Cantidad);
         NuevaCompra();
+        Exito($"Compra registrada: {unidades} unidades por S/ {compra.Total:N2}.");
     }
 
     [RelayCommand]

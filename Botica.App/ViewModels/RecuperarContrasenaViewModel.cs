@@ -4,7 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class RecuperarContrasenaViewModel : ObservableObject
+public partial class RecuperarContrasenaViewModel : ViewModelBase
 {
     private readonly RecuperacionContrasenaService _service;
 
@@ -19,9 +19,6 @@ public partial class RecuperarContrasenaViewModel : ObservableObject
 
     [ObservableProperty]
     private string confirmarContrasena = string.Empty;
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     [ObservableProperty]
     private bool codigoEnviado;
@@ -41,7 +38,7 @@ public partial class RecuperarContrasenaViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(NombreUsuario))
         {
-            Mensaje = "Ingresa tu usuario.";
+            Error("Ingresa tu usuario.");
             return;
         }
 
@@ -51,12 +48,12 @@ public partial class RecuperarContrasenaViewModel : ObservableObject
             var error = await _service.SolicitarCodigoAsync(NombreUsuario.Trim());
             if (error is not null)
             {
-                Mensaje = error;
+                Error(error);
                 return;
             }
 
             CodigoEnviado = true;
-            Mensaje = "Se envió un código a tu correo. Revisa tu bandeja (y la carpeta de spam).";
+            Exito("Se envió un código a tu correo. Revisa tu bandeja (y la carpeta de spam).");
         }
         finally
         {
@@ -69,7 +66,7 @@ public partial class RecuperarContrasenaViewModel : ObservableObject
     {
         if (NuevaContrasena != ConfirmarContrasena)
         {
-            Mensaje = "La nueva contraseña y su confirmación no coinciden.";
+            Error("La nueva contraseña y su confirmación no coinciden.");
             return;
         }
 
@@ -79,11 +76,11 @@ public partial class RecuperarContrasenaViewModel : ObservableObject
             var error = await _service.RestablecerConCodigoAsync(NombreUsuario.Trim(), Codigo, NuevaContrasena);
             if (error is not null)
             {
-                Mensaje = error;
+                Error(error);
                 return;
             }
 
-            Mensaje = "Contraseña actualizada. Ya puedes iniciar sesión.";
+            Exito("Contraseña actualizada. Ya puedes iniciar sesión.");
             RestablecimientoExitoso?.Invoke(this, EventArgs.Empty);
         }
         finally

@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class CategoriasViewModel : ObservableObject
+public partial class CategoriasViewModel : ViewModelBase
 {
     private readonly CategoriaService _service;
 
@@ -14,9 +14,6 @@ public partial class CategoriasViewModel : ObservableObject
 
     [ObservableProperty]
     private Categoria categoriaSeleccionada = new();
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public CategoriasViewModel(CategoriaService service)
     {
@@ -45,7 +42,7 @@ public partial class CategoriasViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(CategoriaSeleccionada.Nombre))
         {
-            Mensaje = "El nombre es obligatorio.";
+            Error("El nombre es obligatorio.");
             return;
         }
 
@@ -58,7 +55,7 @@ public partial class CategoriasViewModel : ObservableObject
         }
         catch (Exception)
         {
-            Mensaje = "Ya existe una categoría con ese nombre.";
+            Error("Ya existe una categoría con ese nombre.");
         }
     }
 
@@ -71,7 +68,7 @@ public partial class CategoriasViewModel : ObservableObject
         }
 
         var eliminado = await _service.EliminarAsync(CategoriaSeleccionada.Id);
-        Mensaje = eliminado ? string.Empty : "No se puede eliminar: tiene productos asociados.";
+        Error(eliminado ? string.Empty : "No se puede eliminar: tiene productos asociados.");
         await CargarAsync();
         Nuevo();
     }

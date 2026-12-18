@@ -1,0 +1,49 @@
+<UserControl x:Class="Botica.App.Views.CategoriasView"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+        xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+        mc:Ignorable="d">
+    <Border Style="{StaticResource Style.Card}" Padding="18">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="2*" />
+            <ColumnDefinition Width="12" />
+            <ColumnDefinition Width="1*" />
+        </Grid.ColumnDefinitions>
+
+        <DataGrid Grid.Column="0" ItemsSource="{Binding Categorias}"
+                  SelectedItem="{Binding CategoriaSeleccionada, Mode=TwoWay}"
+                  AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
+            <DataGrid.Columns>
+                <DataGridTextColumn Header="Nombre" Binding="{Binding Nombre}" Width="*" />
+                <DataGridTextColumn Header="Descripción" Binding="{Binding Descripcion}" Width="2*" />
+                <DataGridCheckBoxColumn Header="Activo" Binding="{Binding Activo}" Width="60" />
+            </DataGrid.Columns>
+        </DataGrid>
+
+        <ScrollViewer Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <TextBlock Text="Nombre" Margin="0,0,0,4" />
+                <TextBox Text="{Binding CategoriaSeleccionada.Nombre, UpdateSourceTrigger=PropertyChanged}" />
+
+                <TextBlock Text="Descripción" Margin="0,12,0,4" />
+                <TextBox Text="{Binding CategoriaSeleccionada.Descripcion, UpdateSourceTrigger=PropertyChanged}"
+                         AcceptsReturn="True" Height="60" TextWrapping="Wrap" />
+
+                <CheckBox Content="Activo" IsChecked="{Binding CategoriaSeleccionada.Activo}" Margin="0,12,0,0" />
+
+                <Border Margin="0,12,0,0" Style="{StaticResource Style.Mensaje}">
+                    <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+                </Border>
+
+                <Button Content="Nuevo" Command="{Binding NuevoCommand}" Margin="0,16,0,4" Height="32"
+                        Style="{StaticResource Style.SecondaryButton}" />
+                <Button Content="Guardar" Command="{Binding GuardarCommand}" Margin="0,0,0,4" Height="32" />
+                <Button Content="Eliminar" Command="{Binding EliminarCommand}" Height="32"
+                        Style="{StaticResource Style.DangerButton}" />
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
+</Border>
+</UserControl>

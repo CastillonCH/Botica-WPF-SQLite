@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class InventarioViewModel : ObservableObject
+public partial class InventarioViewModel : ViewModelBase, IRequiereUsuario
 {
     private readonly ProductoService _productoService;
     private readonly InventarioService _inventarioService;
@@ -31,9 +31,6 @@ public partial class InventarioViewModel : ObservableObject
 
     [ObservableProperty]
     private string motivoAjuste = string.Empty;
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public InventarioViewModel(ProductoService productoService, InventarioService inventarioService)
     {
@@ -78,13 +75,13 @@ public partial class InventarioViewModel : ObservableObject
     {
         if (ProductoSeleccionado is null)
         {
-            Mensaje = "Seleccione un producto.";
+            Error("Seleccione un producto.");
             return;
         }
 
         if (string.IsNullOrWhiteSpace(MotivoAjuste))
         {
-            Mensaje = "Ingrese el motivo del ajuste.";
+            Error("Ingrese el motivo del ajuste.");
             return;
         }
 
@@ -93,11 +90,11 @@ public partial class InventarioViewModel : ObservableObject
 
         if (error is not null)
         {
-            Mensaje = error;
+            Error(error);
             return;
         }
 
-        Mensaje = "Ajuste registrado correctamente.";
+        Exito("Ajuste registrado correctamente.");
         CantidadAjuste = 0;
         MotivoAjuste = string.Empty;
         await BuscarAsync();

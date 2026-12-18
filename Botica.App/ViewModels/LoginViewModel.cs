@@ -5,7 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class LoginViewModel : ObservableObject
+public partial class LoginViewModel : ViewModelBase
 {
     private readonly AuthService _authService;
 
@@ -41,10 +41,10 @@ public partial class LoginViewModel : ObservableObject
         IniciandoSesion = true;
         try
         {
-            var usuario = await _authService.IniciarSesionAsync(NombreUsuario.Trim(), password);
+            var (usuario, error) = await _authService.IniciarSesionAsync(NombreUsuario.Trim(), password);
             if (usuario is null)
             {
-                MensajeError = "Usuario o contraseña incorrectos.";
+                MensajeError = error ?? "Usuario o contraseña incorrectos.";
                 return;
             }
 
