@@ -1,13 +1,14 @@
+using System.Windows.Controls;
 using System.Windows;
 using Botica.App.ViewModels;
 
 namespace Botica.App.Views;
 
-public partial class UsuariosWindow : Window
+public partial class UsuariosView : UserControl
 {
     private readonly UsuariosViewModel _viewModel;
 
-    public UsuariosWindow(UsuariosViewModel viewModel)
+    public UsuariosView(UsuariosViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;

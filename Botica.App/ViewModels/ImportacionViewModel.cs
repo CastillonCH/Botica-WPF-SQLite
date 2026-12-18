@@ -1,15 +1,12 @@
+using System.IO;
 using Botica.Core.Services;
-using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class ImportacionViewModel : ObservableObject
+public partial class ImportacionViewModel : ViewModelBase
 {
     private readonly ImportService _service;
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public ImportacionViewModel(ImportService service)
     {
@@ -17,30 +14,31 @@ public partial class ImportacionViewModel : ObservableObject
     }
 
     [RelayCommand]
-    private async Task ImportarCategoriasAsync(string ruta)
-    {
-        var cantidad = await _service.ImportarCategoriasAsync(ruta);
-        Mensaje = $"{cantidad} categorías importadas.";
-    }
+    private Task ImportarCategoriasAsync(string ruta) => ImportarAsync(() => _service.ImportarCategoriasAsync(ruta), "categorías");
 
     [RelayCommand]
-    private async Task ImportarLaboratoriosAsync(string ruta)
-    {
-        var cantidad = await _service.ImportarLaboratoriosAsync(ruta);
-        Mensaje = $"{cantidad} laboratorios importados.";
-    }
+    private Task ImportarLaboratoriosAsync(string ruta) => ImportarAsync(() => _service.ImportarLaboratoriosAsync(ruta), "laboratorios");
 
     [RelayCommand]
-    private async Task ImportarProveedoresAsync(string ruta)
-    {
-        var cantidad = await _service.ImportarProveedoresAsync(ruta);
-        Mensaje = $"{cantidad} proveedores importados.";
-    }
+    private Task ImportarProveedoresAsync(string ruta) => ImportarAsync(() => _service.ImportarProveedoresAsync(ruta), "proveedores");
 
     [RelayCommand]
-    private async Task ImportarProductosAsync(string ruta)
+    private Task ImportarProductosAsync(string ruta) => ImportarAsync(() => _service.ImportarProductosAsync(ruta), "productos");
+
+    private async Task ImportarAsync(Func<Task<int>> importar, string que)
     {
-        var cantidad = await _service.ImportarProductosAsync(ruta);
-        Mensaje = $"{cantidad} productos importados.";
+        try
+        {
+            var cantidad = await importar();
+            Exito($"{cantidad} {que} importados. Las filas repetidas o con datos inválidos se omitieron.");
+        }
+        catch (IOException)
+        {
+            Error("No se pudo leer el archivo. Ciérrelo en Excel e intente de nuevo.");
+        }
+        catch (Exception ex) when (ex is InvalidDataException or ArgumentException or InvalidOperationException)
+        {
+            Error($"El archivo no tiene el formato esperado: {ex.Message}");
+        }
     }
 }

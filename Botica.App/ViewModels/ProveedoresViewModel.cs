@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class ProveedoresViewModel : ObservableObject
+public partial class ProveedoresViewModel : ViewModelBase
 {
     private readonly ProveedorService _service;
 
@@ -17,9 +17,6 @@ public partial class ProveedoresViewModel : ObservableObject
 
     [ObservableProperty]
     private string textoBusqueda = string.Empty;
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public ProveedoresViewModel(ProveedorService service)
     {
@@ -48,7 +45,7 @@ public partial class ProveedoresViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(ProveedorSeleccionado.RazonSocial))
         {
-            Mensaje = "La razón social es obligatoria.";
+            Error("La razón social es obligatoria.");
             return;
         }
 
@@ -67,7 +64,7 @@ public partial class ProveedoresViewModel : ObservableObject
         }
 
         var eliminado = await _service.EliminarAsync(ProveedorSeleccionado.Id);
-        Mensaje = eliminado ? string.Empty : "No se puede eliminar: tiene compras registradas.";
+        Error(eliminado ? string.Empty : "No se puede eliminar: tiene compras registradas.");
         await CargarAsync();
         Nuevo();
     }

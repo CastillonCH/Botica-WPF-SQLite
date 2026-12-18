@@ -1,14 +1,12 @@
-<Window x:Class="Botica.App.Views.ImportacionWindow"
+<UserControl x:Class="Botica.App.Views.ImportacionView"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
-        Title="Importación desde Excel" Height="520" Width="500"
-        MinHeight="380" MinWidth="440"
-        WindowStartupLocation="CenterOwner">
+        mc:Ignorable="d">
     <ScrollViewer VerticalScrollBarVisibility="Auto">
-        <StackPanel Margin="20">
+        <Border Style="{StaticResource Style.Card}" Padding="24" MaxWidth="680" HorizontalAlignment="Left" VerticalAlignment="Top">
+        <StackPanel>
             <TextBlock Text="Importar desde Excel (.xlsx)" FontSize="16" FontWeight="Bold" Margin="0,0,0,4" />
             <TextBlock Text="La primera fila debe contener encabezados; se ignora al importar." TextWrapping="Wrap"
                         Foreground="{StaticResource Brush.TextSecondary}" Margin="0,0,0,16" />
@@ -31,7 +29,10 @@
                         Foreground="{StaticResource Brush.TextSecondary}" FontSize="11" Margin="0,0,0,4" />
             <Button Content="Importar productos" Click="ImportarProductos_Click" Height="32" />
 
-            <TextBlock Text="{Binding Mensaje}" Foreground="{StaticResource Brush.Success}" TextWrapping="Wrap" Margin="0,16,0,0" />
+            <Border Margin="0,16,0,0" Style="{StaticResource Style.Mensaje}">
+                    <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+                </Border>
         </StackPanel>
+        </Border>
     </ScrollViewer>
-</Window>
+</UserControl>

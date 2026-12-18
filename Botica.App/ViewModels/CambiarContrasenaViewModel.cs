@@ -4,13 +4,10 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class CambiarContrasenaViewModel : ObservableObject
+public partial class CambiarContrasenaViewModel : ViewModelBase
 {
     private readonly AuthService _authService;
     private int _usuarioId;
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public event EventHandler? CambioExitoso;
 
@@ -31,14 +28,14 @@ public partial class CambiarContrasenaViewModel : ObservableObject
 
         if (nueva != confirmacion)
         {
-            Mensaje = "La nueva contraseña y su confirmación no coinciden.";
+            Error("La nueva contraseña y su confirmación no coinciden.");
             return;
         }
 
         var error = await _authService.CambiarContrasenaAsync(_usuarioId, actual, nueva);
         if (error is not null)
         {
-            Mensaje = error;
+            Error(error);
             return;
         }
 

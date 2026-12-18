@@ -1,3 +1,4 @@
+using System.Windows.Controls;
 using System.Windows;
 using Botica.App.ViewModels;
 using Botica.Core.Services;
@@ -5,11 +6,11 @@ using Microsoft.Win32;
 
 namespace Botica.App.Views;
 
-public partial class ReportesWindow : Window
+public partial class ReportesView : UserControl
 {
     public ReportesViewModel ViewModel { get; }
 
-    public ReportesWindow(ReportesViewModel viewModel)
+    public ReportesView(ReportesViewModel viewModel)
     {
         InitializeComponent();
         ViewModel = viewModel;
@@ -61,6 +62,6 @@ public partial class ReportesWindow : Window
             ExportService.ExportarExcel(datos, ruta, nombreSugerido);
         }
 
-        MessageBox.Show(this, "Exportación completada.", "Reportes");
+        MessageBox.Show(Window.GetWindow(this)!, "Exportación completada.", "Reportes");
     }
 }

@@ -1,13 +1,14 @@
+using System.Windows.Controls;
 using System.Windows;
 using Botica.App.ViewModels;
 
 namespace Botica.App.Views;
 
-public partial class ProductosWindow : Window
+public partial class ProductosView : UserControl
 {
     public ProductosViewModel ViewModel { get; }
 
-    public ProductosWindow(ProductosViewModel viewModel)
+    public ProductosView(ProductosViewModel viewModel)
     {
         InitializeComponent();
         ViewModel = viewModel;

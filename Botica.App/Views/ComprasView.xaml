@@ -1,13 +1,11 @@
-<Window x:Class="Botica.App.Views.ComprasWindow"
+<UserControl x:Class="Botica.App.Views.ComprasView"
         xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
-        mc:Ignorable="d"
-        Title="Compras" Height="700" Width="1100"
-        MinHeight="600" MinWidth="950"
-        WindowStartupLocation="CenterOwner">
-    <Grid Margin="12">
+        mc:Ignorable="d">
+    <Border Style="{StaticResource Style.Card}" Padding="18">
+    <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
             <RowDefinition Height="8" />
@@ -20,7 +18,9 @@
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
-        <TextBlock Grid.Row="0" Text="{Binding Mensaje}" Foreground="Red" TextWrapping="Wrap" />
+        <Border Grid.Row="0" Style="{StaticResource Style.Mensaje}">
+                    <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+                </Border>
 
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
@@ -134,4 +134,5 @@
             </StackPanel>
         </Grid>
     </Grid>
-</Window>
+</Border>
+</UserControl>

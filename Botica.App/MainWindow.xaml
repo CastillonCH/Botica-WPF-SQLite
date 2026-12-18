@@ -4,32 +4,46 @@
         xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
-        Title="Botica" Height="680" Width="1150"
-        MinHeight="560" MinWidth="960"
+        Title="Botica" Height="720" Width="1240"
+        MinHeight="600" MinWidth="1080"
         WindowStartupLocation="CenterScreen" WindowState="Maximized">
     <Window.Resources>
-        <Style x:Key="Style.SidebarButton" TargetType="Button">
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="Foreground" Value="#E6FFFA" />
+        <Style x:Key="Style.MenuItem" TargetType="RadioButton">
+            <Setter Property="GroupName" Value="Menu" />
+            <Setter Property="Foreground" Value="#CCFBF1" />
             <Setter Property="FontSize" Value="13" />
             <Setter Property="FontWeight" Value="Medium" />
-            <Setter Property="Padding" Value="14,10" />
-            <Setter Property="HorizontalAlignment" Value="Stretch" />
-            <Setter Property="HorizontalContentAlignment" Value="Left" />
             <Setter Property="Cursor" Value="Hand" />
-            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Margin" Value="0,1" />
+            <Setter Property="FocusVisualStyle" Value="{x:Null}" />
             <Setter Property="Template">
                 <Setter.Value>
-                    <ControlTemplate TargetType="Button">
-                        <Border x:Name="border" Background="{TemplateBinding Background}" CornerRadius="8">
-                            <TextBlock Text="{TemplateBinding Content}" Foreground="#E6FFFA"
-                                       FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}"
-                                       HorizontalAlignment="Left" VerticalAlignment="Center"
-                                       Margin="{TemplateBinding Padding}" />
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="border" Background="Transparent" CornerRadius="8" Padding="12,9">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="26" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <TextBlock x:Name="icono" Text="{TemplateBinding Tag}" FontFamily="Segoe MDL2 Assets"
+                                           FontSize="15" Foreground="#5EEAD4" VerticalAlignment="Center" />
+                                <TextBlock x:Name="texto" Grid.Column="1" Text="{TemplateBinding Content}"
+                                           Foreground="{TemplateBinding Foreground}" VerticalAlignment="Center"
+                                           FontSize="{TemplateBinding FontSize}" FontWeight="{TemplateBinding FontWeight}" />
+                                <TextBlock Grid.Column="2" Text="{TemplateBinding ToolTip}" Foreground="#5EEAD4"
+                                           FontSize="10" VerticalAlignment="Center" Opacity="0.8" />
+                            </Grid>
                         </Border>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
                                 <Setter TargetName="border" Property="Background" Value="{StaticResource Brush.SidebarHover}" />
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="border" Property="Background" Value="#FFFFFF" />
+                                <Setter TargetName="texto" Property="Foreground" Value="{StaticResource Brush.PrimaryDarker}" />
+                                <Setter TargetName="texto" Property="FontWeight" Value="Bold" />
+                                <Setter TargetName="icono" Property="Foreground" Value="{StaticResource Brush.Primary}" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -136,39 +150,56 @@
         </Border>
 
         <!-- Barra lateral -->
-        <Border DockPanel.Dock="Left" Background="{StaticResource Brush.SidebarGradient}" Width="200" Padding="8,4">
+        <Border DockPanel.Dock="Left" Background="{StaticResource Brush.SidebarGradient}" Width="220" Padding="10,6">
             <ScrollViewer VerticalScrollBarVisibility="Auto">
                 <StackPanel>
-                    <TextBlock Text="OPERACIONES" Style="{StaticResource Style.SidebarSectionLabel}" />
-                    <Button Content="Ventas" Click="VentasButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button Content="Caja" Click="CajaButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button Content="Compras" Click="ComprasButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button Content="Inventario" Click="InventarioButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button Content="Vencimientos" Click="VencimientosButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button Content="Reportes" Click="ReportesButton_Click" Style="{StaticResource Style.SidebarButton}" />
+                    <RadioButton x:Name="MenuInicio" Content="Inicio" Tag="&#xE80F;" ToolTip="F1" Style="{StaticResource Style.MenuItem}" Margin="0,10,0,1" />
 
-                    <TextBlock Text="CATÁLOGO" Style="{StaticResource Style.SidebarSectionLabel}" />
-                    <Button Content="Productos" Click="ProductosButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button Content="Categorías" Click="CategoriasButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button Content="Laboratorios" Click="LaboratoriosButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button Content="Proveedores" Click="ProveedoresButton_Click" Style="{StaticResource Style.SidebarButton}" />
+                    <TextBlock x:Name="OperacionesLabel" Text="OPERACIONES" Style="{StaticResource Style.SidebarSectionLabel}" />
+                    <RadioButton x:Name="MenuVentas" Content="Ventas" Tag="&#xE7BF;" ToolTip="F2" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuCaja" Content="Caja" Tag="&#xE8C7;" ToolTip="F3" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuCompras" Content="Compras" Tag="&#xE7B8;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuInventario" Content="Inventario" Tag="&#xE8F1;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuVencimientos" Content="Vencimientos" Tag="&#xE787;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuReportes" Content="Reportes" Tag="&#xE9D2;" Style="{StaticResource Style.MenuItem}" />
+
+                    <TextBlock x:Name="CatalogoLabel" Text="CATÁLOGO" Style="{StaticResource Style.SidebarSectionLabel}" />
+                    <RadioButton x:Name="MenuProductos" Content="Productos" Tag="&#xE95E;" ToolTip="F4" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuCategorias" Content="Categorías" Tag="&#xE8FD;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuLaboratorios" Content="Laboratorios" Tag="&#xE9D9;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuProveedores" Content="Proveedores" Tag="&#xE806;" Style="{StaticResource Style.MenuItem}" />
 
                     <TextBlock x:Name="AdministracionLabel" Text="ADMINISTRACIÓN" Style="{StaticResource Style.SidebarSectionLabel}" />
-                    <Button x:Name="UsuariosButton" Content="Usuarios" Click="UsuariosButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button x:Name="BackupsButton" Content="Respaldos" Click="BackupsButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button x:Name="ConfiguracionButton" Content="Configuración" Click="ConfiguracionButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button x:Name="AuditoriaButton" Content="Auditoría" Click="AuditoriaButton_Click" Style="{StaticResource Style.SidebarButton}" />
-                    <Button x:Name="ImportacionButton" Content="Importación" Click="ImportacionButton_Click" Style="{StaticResource Style.SidebarButton}" />
+                    <RadioButton x:Name="MenuUsuarios" Content="Usuarios" Tag="&#xE716;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuRespaldos" Content="Respaldos" Tag="&#xE8F7;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuConfiguracion" Content="Configuración" Tag="&#xE713;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuAuditoria" Content="Auditoría" Tag="&#xE81C;" Style="{StaticResource Style.MenuItem}" />
+                    <RadioButton x:Name="MenuImportacion" Content="Importación" Tag="&#xE8B5;" Style="{StaticResource Style.MenuItem}" />
+
+                    <TextBlock x:Name="VersionTextBlock" Foreground="#5EEAD4" Opacity="0.7" FontSize="10" Margin="14,22,0,8" />
                 </StackPanel>
             </ScrollViewer>
         </Border>
 
+        <!-- Contenido -->
+        <Grid Background="{StaticResource Brush.Background}">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+
+            <Border x:Name="CabeceraPagina" Grid.Row="0" Padding="24,18,24,10">
+                <StackPanel>
+                    <TextBlock x:Name="TituloPagina" FontSize="22" FontWeight="Bold" />
+                    <TextBlock x:Name="SubtituloPagina" Foreground="{StaticResource Brush.TextSecondary}" FontSize="13" Margin="0,2,0,0" />
+                </StackPanel>
+            </Border>
+
+            <ContentControl x:Name="Pagina" Grid.Row="1" Margin="24,4,24,20" Focusable="False" />
+
         <!-- Dashboard -->
-        <ScrollViewer x:Name="DashboardScrollViewer" VerticalScrollBarVisibility="Auto" Background="{StaticResource Brush.Background}">
-            <StackPanel Margin="24">
-                <TextBlock Text="Resumen general" FontSize="20" FontWeight="Bold" Margin="0,0,0,4" />
-                <TextBlock Text="Un vistazo rápido al estado de tu botica" Foreground="{StaticResource Brush.TextSecondary}"
-                           FontSize="13" Margin="0,0,0,20" />
+        <ScrollViewer x:Name="DashboardScrollViewer" Grid.Row="1" VerticalScrollBarVisibility="Auto">
+            <StackPanel Margin="24,4,24,24">
 
                 <UniformGrid Columns="4" Rows="2">
                     <Border Style="{StaticResource Style.StatCard}" Margin="0,0,12,12">
@@ -328,7 +359,7 @@
                             <DataGrid ItemsSource="{Binding UltimasVentas}" AutoGenerateColumns="False" IsReadOnly="True"
                                       Height="200">
                                 <DataGrid.Columns>
-                                    <DataGridTextColumn Header="Fecha" Binding="{Binding FechaHora, StringFormat={}{0:g}}" Width="110" />
+                                    <DataGridTextColumn Header="Fecha" Binding="{Binding FechaHora, StringFormat={}{0:dd/MM HH:mm}}" Width="110" />
                                     <DataGridTextColumn Header="Total" Binding="{Binding Total, StringFormat={}{0:N2}}" Width="*" />
                                 </DataGrid.Columns>
                             </DataGrid>
@@ -350,5 +381,6 @@
                 </Grid>
             </StackPanel>
         </ScrollViewer>
+        </Grid>
     </DockPanel>
 </Window>

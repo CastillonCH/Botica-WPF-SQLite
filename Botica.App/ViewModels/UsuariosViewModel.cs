@@ -7,7 +7,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class UsuariosViewModel : ObservableObject
+public partial class UsuariosViewModel : ViewModelBase
 {
     private readonly UsuarioService _service;
 
@@ -16,9 +16,6 @@ public partial class UsuariosViewModel : ObservableObject
 
     [ObservableProperty]
     private Usuario usuarioSeleccionado = new() { Activo = true };
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public UsuariosViewModel(UsuarioService service)
     {
@@ -48,20 +45,20 @@ public partial class UsuariosViewModel : ObservableObject
         if (string.IsNullOrWhiteSpace(UsuarioSeleccionado.NombreUsuario) ||
             string.IsNullOrWhiteSpace(UsuarioSeleccionado.NombreCompleto))
         {
-            Mensaje = "Usuario y nombre completo son obligatorios.";
+            Error("Usuario y nombre completo son obligatorios.");
             return;
         }
 
         var error = await _service.GuardarAsync(UsuarioSeleccionado, nuevaContrasena);
         if (error is not null)
         {
-            Mensaje = error;
+            Error(error);
             return;
         }
 
-        Mensaje = string.Empty;
         await CargarAsync();
         Nuevo();
+        Exito("Usuario guardado.");
     }
 
     [RelayCommand]
@@ -72,8 +69,12 @@ public partial class UsuariosViewModel : ObservableObject
             return;
         }
 
-        await _service.CambiarEstadoAsync(UsuarioSeleccionado.Id);
+        var error = await _service.CambiarEstadoAsync(UsuarioSeleccionado.Id);
         await CargarAsync();
         Nuevo();
+        if (error is not null)
+        {
+            Error(error);
+        }
     }
 }

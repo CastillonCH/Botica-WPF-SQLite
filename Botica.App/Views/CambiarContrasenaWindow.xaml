@@ -19,7 +19,9 @@
             <TextBlock Text="Confirmar nueva contraseña" Margin="0,12,0,4" />
             <controls:PasswordRevealBox x:Name="ConfirmarPasswordBox" />
 
-            <TextBlock Text="{Binding Mensaje}" Foreground="Red" TextWrapping="Wrap" Margin="0,12,0,0" />
+            <Border Margin="0,12,0,0" Style="{StaticResource Style.Mensaje}">
+                    <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+                </Border>
 
             <Button Content="Guardar" Click="GuardarButton_Click" Margin="0,16,0,0" Height="36" />
         </StackPanel>

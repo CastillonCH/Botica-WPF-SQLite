@@ -6,7 +6,7 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class LaboratoriosViewModel : ObservableObject
+public partial class LaboratoriosViewModel : ViewModelBase
 {
     private readonly LaboratorioService _service;
 
@@ -14,9 +14,6 @@ public partial class LaboratoriosViewModel : ObservableObject
 
     [ObservableProperty]
     private Laboratorio laboratorioSeleccionado = new();
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     public LaboratoriosViewModel(LaboratorioService service)
     {
@@ -45,7 +42,7 @@ public partial class LaboratoriosViewModel : ObservableObject
     {
         if (string.IsNullOrWhiteSpace(LaboratorioSeleccionado.Nombre))
         {
-            Mensaje = "El nombre es obligatorio.";
+            Error("El nombre es obligatorio.");
             return;
         }
 
@@ -58,7 +55,7 @@ public partial class LaboratoriosViewModel : ObservableObject
         }
         catch (Exception)
         {
-            Mensaje = "Ya existe un laboratorio con ese nombre.";
+            Error("Ya existe un laboratorio con ese nombre.");
         }
     }
 
@@ -71,7 +68,7 @@ public partial class LaboratoriosViewModel : ObservableObject
         }
 
         var eliminado = await _service.EliminarAsync(LaboratorioSeleccionado.Id);
-        Mensaje = eliminado ? string.Empty : "No se puede eliminar: tiene productos asociados.";
+        Error(eliminado ? string.Empty : "No se puede eliminar: tiene productos asociados.");
         await CargarAsync();
         Nuevo();
     }

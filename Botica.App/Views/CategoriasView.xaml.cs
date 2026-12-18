@@ -1,11 +1,12 @@
+using System.Windows.Controls;
 using System.Windows;
 using Botica.App.ViewModels;
 
 namespace Botica.App.Views;
 
-public partial class LaboratoriosWindow : Window
+public partial class CategoriasView : UserControl
 {
-    public LaboratoriosWindow(LaboratoriosViewModel viewModel)
+    public CategoriasView(CategoriasViewModel viewModel)
     {
         InitializeComponent();
         DataContext = viewModel;

@@ -1,14 +1,15 @@
+using System.Windows.Controls;
 using System.Windows;
 using Botica.App.ViewModels;
 using Microsoft.Win32;
 
 namespace Botica.App.Views;
 
-public partial class ImportacionWindow : Window
+public partial class ImportacionView : UserControl
 {
     private readonly ImportacionViewModel _viewModel;
 
-    public ImportacionWindow(ImportacionViewModel viewModel)
+    public ImportacionView(ImportacionViewModel viewModel)
     {
         InitializeComponent();
         _viewModel = viewModel;

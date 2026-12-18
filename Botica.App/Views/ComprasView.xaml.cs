@@ -1,13 +1,17 @@
+using System.Windows.Controls;
 using System.Windows;
 using Botica.App.ViewModels;
 
 namespace Botica.App.Views;
 
-public partial class AuditoriaWindow : Window
+public partial class ComprasView : UserControl
 {
-    public AuditoriaWindow(AuditoriaViewModel viewModel)
+    public ComprasViewModel ViewModel { get; }
+
+    public ComprasView(ComprasViewModel viewModel)
     {
         InitializeComponent();
+        ViewModel = viewModel;
         DataContext = viewModel;
         Loaded += async (_, _) => await viewModel.CargarCommand.ExecuteAsync(null);
     }
