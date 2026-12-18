@@ -1,0 +1,79 @@
+<Window x:Class="Botica.App.Views.PrimerUsoWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:controls="clr-namespace:Botica.App.Controls"
+        Title="Botica - Primer uso" Height="600" Width="860"
+        WindowStartupLocation="CenterScreen" ResizeMode="NoResize"
+        FontFamily="Segoe UI" FontSize="13" Background="{StaticResource Brush.Surface}">
+    <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="1*" />
+            <ColumnDefinition Width="1.1*" />
+        </Grid.ColumnDefinitions>
+
+        <Border Grid.Column="0" Background="{StaticResource Brush.HeroGradient}">
+            <StackPanel VerticalAlignment="Center" Margin="44,0">
+                <Border Width="64" Height="64" CornerRadius="16" Background="#26FFFFFF" HorizontalAlignment="Left">
+                    <Grid>
+                        <Rectangle Width="30" Height="10" Fill="White" RadiusX="3" RadiusY="3" />
+                        <Rectangle Width="10" Height="30" Fill="White" RadiusX="3" RadiusY="3" />
+                    </Grid>
+                </Border>
+                <TextBlock Text="Bienvenido" Foreground="White" FontSize="32" FontWeight="Bold" Margin="0,24,0,6" />
+                <TextBlock Text="Configura tu botica en un minuto. Esta cuenta será la del administrador: podrá crear usuarios para el personal y ver todos los módulos."
+                           Foreground="#CCFBF1" FontSize="14" TextWrapping="Wrap" />
+                <TextBlock Text="El sistema no trae usuarios ni contraseñas de fábrica." Foreground="#5EEAD4" FontSize="12"
+                           Margin="0,20,0,0" TextWrapping="Wrap" />
+            </StackPanel>
+        </Border>
+
+        <StackPanel Grid.Column="1" VerticalAlignment="Center" Margin="48,0">
+            <TextBlock Text="Crear cuenta de administrador" FontSize="20" FontWeight="Bold" Margin="0,0,0,16" />
+
+            <TextBlock Text="Nombre de la botica" Style="{StaticResource Style.Etiqueta}" Margin="0,0,0,4" />
+            <TextBox x:Name="BoticaTextBox" Height="36" />
+
+            <TextBlock Text="Tu nombre completo" Style="{StaticResource Style.Etiqueta}" />
+            <TextBox x:Name="NombreTextBox" Height="36" />
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Usuario" Style="{StaticResource Style.Etiqueta}" />
+                    <TextBox x:Name="UsuarioTextBox" Height="36" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Correo (opcional)" Style="{StaticResource Style.Etiqueta}" />
+                    <TextBox x:Name="CorreoTextBox" Height="36" />
+                </StackPanel>
+            </Grid>
+
+            <Grid>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <StackPanel>
+                    <TextBlock Text="Contraseña" Style="{StaticResource Style.Etiqueta}" />
+                    <controls:PasswordRevealBox x:Name="ClaveBox" Height="36" />
+                </StackPanel>
+                <StackPanel Grid.Column="2">
+                    <TextBlock Text="Repetir contraseña" Style="{StaticResource Style.Etiqueta}" />
+                    <controls:PasswordRevealBox x:Name="ConfirmarBox" Height="36" />
+                </StackPanel>
+            </Grid>
+            <TextBlock Text="Mínimo 8 caracteres, con letras y números." Foreground="{StaticResource Brush.TextSecondary}"
+                       FontSize="11" Margin="0,6,0,0" />
+
+            <TextBlock x:Name="ErrorTextBlock" Foreground="{StaticResource Brush.DangerDark}" TextWrapping="Wrap"
+                       FontWeight="SemiBold" Margin="0,12,0,0" />
+
+            <Button x:Name="CrearButton" Content="Crear y continuar" Height="42" Margin="0,14,0,0" Click="Crear_Click" FontSize="14" />
+        </StackPanel>
+    </Grid>
+</Window>
