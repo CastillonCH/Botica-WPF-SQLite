@@ -9,6 +9,10 @@ public class ConfiguracionSistema
     public string? Telefono { get; set; }
     public decimal TasaIgv { get; set; } = 0.18m;
     public string Moneda { get; set; } = "S/";
+    public string SerieTicket { get; set; } = "T001";
+    public string? ImpresoraTicket { get; set; }
+    public int AnchoTicketMm { get; set; } = 80;
+    public string? MensajeTicket { get; set; } = "Gracias por su compra";
 
     public string? SmtpHost { get; set; }
     public int SmtpPuerto { get; set; } = 587;
