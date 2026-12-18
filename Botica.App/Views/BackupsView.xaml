@@ -1,0 +1,61 @@
+<UserControl x:Class="Botica.App.Views.BackupsView"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+        </Grid.RowDefinitions>
+
+        <Border Grid.Row="0" Style="{StaticResource Style.Mensaje}">
+            <TextBlock Text="{Binding Mensaje}" Style="{StaticResource Style.MensajeTexto}" />
+        </Border>
+
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="16" />
+                <ColumnDefinition Width="300" />
+            </Grid.ColumnDefinitions>
+
+            <Border Style="{StaticResource Style.Card}">
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <StackPanel Margin="0,0,0,10">
+                        <TextBlock Text="Respaldos guardados" Style="{StaticResource Style.Seccion}" Margin="0" />
+                        <TextBlock Text="{Binding Carpeta}" Foreground="{StaticResource Brush.TextSecondary}" FontSize="11" />
+                    </StackPanel>
+                    <DataGrid Grid.Row="1" ItemsSource="{Binding Respaldos}" SelectedItem="{Binding RespaldoSeleccionado}"
+                              AutoGenerateColumns="False" IsReadOnly="True" SelectionMode="Single">
+                        <DataGrid.Columns>
+                            <DataGridTextColumn Header="Fecha" Binding="{Binding Fecha, StringFormat={}{0:dd/MM/yyyy HH:mm}}" Width="130" />
+                            <DataGridTextColumn Header="Tipo" Binding="{Binding Tipo}" Width="130" />
+                            <DataGridTextColumn Header="Archivo" Binding="{Binding Nombre}" Width="*" />
+                            <DataGridTextColumn Header="Tamaño (KB)" Binding="{Binding TamanoKb, StringFormat={}{0:N0}}" Width="100" />
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </Grid>
+            </Border>
+
+            <Border Grid.Column="2" Style="{StaticResource Style.Card}" VerticalAlignment="Top">
+                <StackPanel>
+                    <TextBlock Text="Acciones" Style="{StaticResource Style.Seccion}" />
+                    <TextBlock Text="Cada día, al abrir el sistema, se guarda un respaldo automático (se conservan los últimos 15)."
+                               TextWrapping="Wrap" Foreground="{StaticResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,12" />
+                    <Button Content="Crear respaldo ahora" Command="{Binding CrearRespaldoCommand}" Height="38" />
+                    <Button Content="Copiar a USB u otra carpeta" Click="Copiar_Click" Height="36" Margin="0,8,0,0"
+                            Style="{StaticResource Style.SecondaryButton}" />
+                    <Separator Margin="0,16" />
+                    <TextBlock Text="Restaurar reemplaza todos los datos actuales. Antes se guarda una copia de seguridad."
+                               TextWrapping="Wrap" Foreground="{StaticResource Brush.TextSecondary}" FontSize="12" Margin="0,0,0,8" />
+                    <Button Content="Restaurar seleccionado" Click="Restaurar_Click" Height="36" Style="{StaticResource Style.DangerButton}" />
+                    <Button Content="Restaurar desde un archivo…" Click="RestaurarArchivo_Click" Height="36" Margin="0,8,0,0"
+                            Style="{StaticResource Style.SecondaryButton}" />
+                </StackPanel>
+            </Border>
+        </Grid>
+    </Grid>
+</UserControl>
