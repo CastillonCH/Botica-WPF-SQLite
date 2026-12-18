@@ -1,5 +1,6 @@
 using System.Collections.ObjectModel;
 using System.ComponentModel;
+using Botica.App.Servicios;
 using Botica.Core.Entities;
 using Botica.Core.Enums;
 using Botica.Core.Services;
@@ -8,12 +9,13 @@ using CommunityToolkit.Mvvm.Input;
 
 namespace Botica.App.ViewModels;
 
-public partial class VentasViewModel : ObservableObject
+public partial class VentasViewModel : ViewModelBase, IRequiereUsuario
 {
     private readonly ProductoService _productoService;
     private readonly VentaService _ventaService;
     private readonly CajaService _cajaService;
     private readonly ConfiguracionService _configuracionService;
+    private readonly TicketService _ticketService;
     private int _usuarioId;
     private Caja? _cajaActual;
     private decimal _tasaIgv = 0.18m;
@@ -32,13 +34,11 @@ public partial class VentasViewModel : ObservableObject
     private ItemCarritoVenta? itemSeleccionado;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(EsEfectivo))]
     private MetodoPago metodoPago = MetodoPago.Efectivo;
 
     [ObservableProperty]
     private decimal montoRecibido;
-
-    [ObservableProperty]
-    private string mensaje = string.Empty;
 
     [ObservableProperty]
     private bool hayCajaAbierta;
@@ -49,20 +49,29 @@ public partial class VentasViewModel : ObservableObject
     [ObservableProperty]
     private string motivoAnulacion = string.Empty;
 
+    [ObservableProperty]
+    private bool imprimirTicket = true;
+
     public IEnumerable<MetodoPago> MetodosPago => Enum.GetValues<MetodoPago>();
 
+    public bool EsEfectivo => MetodoPago == MetodoPago.Efectivo;
     public decimal Total => Carrito.Sum(i => i.Subtotal);
-    public decimal Igv => Total - Total / (1 + _tasaIgv);
+    public decimal Igv => Math.Round(Total - Total / (1 + _tasaIgv), 2);
     public decimal SubtotalSinIgv => Total - Igv;
-    public decimal Vuelto => MontoRecibido - Total;
+    public decimal Vuelto => Math.Max(MontoRecibido - Total, 0);
+    public int Unidades => Carrito.Sum(i => i.Cantidad);
+    public bool HayReceta => Carrito.Any(i => i.RequiereReceta);
+    public decimal TotalVendidoCaja => HistorialCajaActual.Where(v => v.Estado == EstadoVenta.Emitida).Sum(v => v.Total);
+    public string EtiquetaIgv => $"IGV ({_tasaIgv:P0})";
 
     public VentasViewModel(ProductoService productoService, VentaService ventaService, CajaService cajaService,
-        ConfiguracionService configuracionService)
+        ConfiguracionService configuracionService, TicketService ticketService)
     {
         _productoService = productoService;
         _ventaService = ventaService;
         _cajaService = cajaService;
         _configuracionService = configuracionService;
+        _ticketService = ticketService;
     }
 
     public void EstablecerUsuario(int usuarioId) => _usuarioId = usuarioId;
@@ -75,8 +84,16 @@ public partial class VentasViewModel : ObservableObject
 
         _cajaActual = await _cajaService.ObtenerCajaAbiertaAsync();
         HayCajaAbierta = _cajaActual is not null;
-        Mensaje = HayCajaAbierta ? string.Empty : "No hay una caja abierta. Ábrala desde el módulo de Caja.";
+        if (!HayCajaAbierta)
+        {
+            Error("La caja está cerrada. Ábrala en el módulo Caja (F3) para poder vender.");
+        }
 
+        await CargarHistorialAsync();
+    }
+
+    private async Task CargarHistorialAsync()
+    {
         HistorialCajaActual.Clear();
         if (_cajaActual is not null)
         {
@@ -85,35 +102,37 @@ public partial class VentasViewModel : ObservableObject
                 HistorialCajaActual.Add(venta);
             }
         }
+
+        OnPropertyChanged(nameof(TotalVendidoCaja));
     }
 
-    [RelayCommand]
-    private async Task AnularVentaAsync()
-    {
-        if (VentaSeleccionadaHistorial is null)
-        {
-            return;
-        }
-
-        if (string.IsNullOrWhiteSpace(MotivoAnulacion))
-        {
-            Mensaje = "Ingrese el motivo de la anulación.";
-            return;
-        }
-
-        await _ventaService.AnularVentaAsync(VentaSeleccionadaHistorial.Id, MotivoAnulacion);
-        MotivoAnulacion = string.Empty;
-        Mensaje = "Venta anulada correctamente.";
-        await CargarAsync();
-    }
-
+    /// <summary>Enter en el buscador: si hay un solo resultado (p. ej. código de barras) se agrega directo.</summary>
     [RelayCommand]
     private async Task BuscarAsync()
     {
         ResultadosBusqueda.Clear();
-        foreach (var producto in await _productoService.BuscarParaVentaAsync(TextoBusqueda))
+        var resultados = await _productoService.BuscarParaVentaAsync(TextoBusqueda);
+        foreach (var producto in resultados)
         {
             ResultadosBusqueda.Add(producto);
+        }
+
+        var texto = TextoBusqueda.Trim();
+        if (resultados.Count == 1 && (resultados[0].Codigo == texto || resultados[0].CodigoBarras == texto))
+        {
+            ProductoSeleccionadoBusqueda = resultados[0];
+            AgregarAlCarrito();
+            TextoBusqueda = string.Empty;
+            ResultadosBusqueda.Clear();
+        }
+        else if (resultados.Count == 0 && !string.IsNullOrWhiteSpace(TextoBusqueda))
+        {
+            Error($"No se encontró \"{TextoBusqueda.Trim()}\".");
+        }
+        else
+        {
+            ProductoSeleccionadoBusqueda = resultados.FirstOrDefault();
+            Mensaje = string.Empty;
         }
     }
 
@@ -127,10 +146,18 @@ public partial class VentasViewModel : ObservableObject
 
         var producto = ProductoSeleccionadoBusqueda;
         var existente = Carrito.FirstOrDefault(i => i.ProductoId == producto.Id);
+        var enCarrito = existente?.Cantidad ?? 0;
+        if (enCarrito + 1 > producto.StockVendible)
+        {
+            var vencido = producto.StockVencido > 0 ? $"; {producto.StockVencido} vencidas" : string.Empty;
+            Error($"No hay más stock de \"{producto.Nombre}\" (disponible: {producto.StockVendible}{vencido}).");
+            return;
+        }
 
         if (existente is not null)
         {
             existente.Cantidad += 1;
+            ItemSeleccionado = existente;
         }
         else
         {
@@ -139,14 +166,19 @@ public partial class VentasViewModel : ObservableObject
                 ProductoId = producto.Id,
                 Codigo = producto.Codigo,
                 Nombre = producto.Nombre,
+                Detalle = string.Join(" · ", new[] { producto.Concentracion, producto.Presentacion, producto.Laboratorio?.Nombre }
+                    .Where(t => !string.IsNullOrWhiteSpace(t))),
                 PrecioUnitario = producto.PrecioVenta,
-                StockDisponible = producto.StockActual,
+                StockDisponible = producto.StockVendible,
+                RequiereReceta = producto.RequiereReceta,
                 Cantidad = 1
             };
             item.PropertyChanged += ItemCarrito_PropertyChanged;
             Carrito.Add(item);
+            ItemSeleccionado = item;
         }
 
+        Mensaje = string.Empty;
         NotificarTotales();
     }
 
@@ -160,28 +192,44 @@ public partial class VentasViewModel : ObservableObject
 
         ItemSeleccionado.PropertyChanged -= ItemCarrito_PropertyChanged;
         Carrito.Remove(ItemSeleccionado);
-        ItemSeleccionado = null;
+        ItemSeleccionado = Carrito.LastOrDefault();
         NotificarTotales();
     }
+
+    [RelayCommand]
+    private void MontoExacto() => MontoRecibido = Total;
 
     [RelayCommand]
     private async Task ConfirmarVentaAsync()
     {
         if (_cajaActual is null)
         {
-            Mensaje = "No hay una caja abierta.";
+            Error("La caja está cerrada. Ábrala en el módulo Caja.");
             return;
         }
 
         if (Carrito.Count == 0)
         {
-            Mensaje = "Agregue al menos un producto.";
+            Error("Agregue al menos un producto.");
             return;
         }
 
-        if (MetodoPago == MetodoPago.Efectivo && MontoRecibido < Total)
+        var sinStock = Carrito.FirstOrDefault(i => i.Cantidad <= 0 || i.Cantidad > i.StockDisponible);
+        if (sinStock is not null)
         {
-            Mensaje = "El monto recibido es menor al total.";
+            Error($"Revise la cantidad de \"{sinStock.Nombre}\" (stock: {sinStock.StockDisponible}).");
+            return;
+        }
+
+        if (Carrito.Any(i => i.Descuento < 0 || i.Descuento > i.PrecioUnitario * i.Cantidad))
+        {
+            Error("El descuento no puede ser negativo ni mayor al importe.");
+            return;
+        }
+
+        if (EsEfectivo && MontoRecibido < Total)
+        {
+            Error("El monto recibido es menor al total.");
             return;
         }
 
@@ -190,14 +238,8 @@ public partial class VentasViewModel : ObservableObject
             UsuarioId = _usuarioId,
             CajaId = _cajaActual.Id,
             TipoComprobante = TipoComprobante.Ticket,
-            Subtotal = SubtotalSinIgv,
-            Descuento = Carrito.Sum(i => i.Descuento),
-            Igv = Igv,
-            Total = Total,
             MetodoPago = MetodoPago,
-            MontoRecibido = MetodoPago == MetodoPago.Efectivo ? MontoRecibido : Total,
-            Vuelto = MetodoPago == MetodoPago.Efectivo ? Vuelto : 0,
-            Estado = EstadoVenta.Emitida
+            MontoRecibido = EsEfectivo ? MontoRecibido : Total
         };
 
         foreach (var item in Carrito)
@@ -207,22 +249,81 @@ public partial class VentasViewModel : ObservableObject
                 ProductoId = item.ProductoId,
                 Cantidad = item.Cantidad,
                 PrecioUnitario = item.PrecioUnitario,
-                Descuento = item.Descuento,
-                Subtotal = item.Subtotal
+                Descuento = item.Descuento
             });
         }
 
         try
         {
             await _ventaService.RegistrarVentaAsync(venta);
-            Mensaje = $"Venta registrada. Vuelto: {Vuelto:N2}";
-            HistorialCajaActual.Insert(0, venta);
-            NuevaVenta();
         }
         catch (InvalidOperationException ex)
         {
-            Mensaje = ex.Message;
+            Error(ex.Message);
+            return;
         }
+
+        var resumen = venta.Vuelto > 0
+            ? $"Venta {venta.Serie}-{venta.Numero:D6} registrada. Vuelto: S/ {venta.Vuelto:N2}"
+            : $"Venta {venta.Serie}-{venta.Numero:D6} registrada por S/ {venta.Total:N2}.";
+
+        NuevaVenta();
+        await CargarHistorialAsync();
+        Exito(resumen);
+
+        if (ImprimirTicket)
+        {
+            await ImprimirAsync(venta.Id);
+        }
+    }
+
+    [RelayCommand]
+    private async Task ReimprimirAsync()
+    {
+        if (VentaSeleccionadaHistorial is not null)
+        {
+            await ImprimirAsync(VentaSeleccionadaHistorial.Id);
+        }
+    }
+
+    private async Task ImprimirAsync(int ventaId)
+    {
+        var venta = await _ventaService.ObtenerConDetalleAsync(ventaId);
+        if (venta is null)
+        {
+            return;
+        }
+
+        try
+        {
+            await _ticketService.ImprimirAsync(await _ticketService.ConstruirAsync(venta));
+        }
+        catch (Exception ex) when (ex is InvalidOperationException or System.Printing.PrintSystemException)
+        {
+            Error($"La venta se guardó, pero no se pudo imprimir el ticket: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task AnularVentaAsync()
+    {
+        if (VentaSeleccionadaHistorial is null)
+        {
+            Error("Seleccione una venta del historial.");
+            return;
+        }
+
+        var numero = $"{VentaSeleccionadaHistorial.Serie}-{VentaSeleccionadaHistorial.Numero:D6}";
+        var error = await _ventaService.AnularVentaAsync(VentaSeleccionadaHistorial.Id, MotivoAnulacion, _usuarioId);
+        if (error is not null)
+        {
+            Error(error);
+            return;
+        }
+
+        MotivoAnulacion = string.Empty;
+        await CargarHistorialAsync();
+        Exito($"Venta {numero} anulada. El stock volvió a sus lotes.");
     }
 
     [RelayCommand]
@@ -238,6 +339,7 @@ public partial class VentasViewModel : ObservableObject
         MetodoPago = MetodoPago.Efectivo;
         ResultadosBusqueda.Clear();
         TextoBusqueda = string.Empty;
+        Mensaje = string.Empty;
         NotificarTotales();
     }
 
@@ -257,8 +359,8 @@ public partial class VentasViewModel : ObservableObject
         OnPropertyChanged(nameof(Igv));
         OnPropertyChanged(nameof(SubtotalSinIgv));
         OnPropertyChanged(nameof(Vuelto));
+        OnPropertyChanged(nameof(Unidades));
+        OnPropertyChanged(nameof(HayReceta));
         OnPropertyChanged(nameof(EtiquetaIgv));
     }
-
-    public string EtiquetaIgv => $"IGV ({_tasaIgv:P0})";
 }
