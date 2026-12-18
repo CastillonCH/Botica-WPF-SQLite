@@ -6,50 +6,52 @@ namespace Botica.Core.Services;
 
 public class LaboratorioService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public LaboratorioService(BoticaDbContext dbContext)
+    public LaboratorioService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
     public async Task<List<Laboratorio>> ObtenerTodosAsync()
     {
-        return await _dbContext.Laboratorios.OrderBy(l => l.Nombre).ToListAsync();
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Laboratorios.OrderBy(l => l.Nombre).ToListAsync();
     }
 
     public async Task GuardarAsync(Laboratorio laboratorio)
     {
+        await using var db = await _fabrica.CreateDbContextAsync();
         if (laboratorio.Id == 0)
         {
-            _dbContext.Laboratorios.Add(laboratorio);
+            db.Laboratorios.Add(laboratorio);
         }
         else
         {
-            _dbContext.Laboratorios.Update(laboratorio);
+            db.Laboratorios.Update(laboratorio);
         }
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
     }
 
     public async Task<bool> EliminarAsync(int id)
     {
-        var laboratorio = await _dbContext.Laboratorios.FindAsync(id);
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var laboratorio = await db.Laboratorios.FindAsync(id);
         if (laboratorio is null)
         {
             return false;
         }
 
-        _dbContext.Laboratorios.Remove(laboratorio);
+        db.Laboratorios.Remove(laboratorio);
 
         try
         {
-            await _dbContext.SaveChangesAsync();
+            await db.SaveChangesAsync();
             return true;
         }
         catch (DbUpdateException)
         {
-            _dbContext.Entry(laboratorio).State = EntityState.Unchanged;
             return false;
         }
     }

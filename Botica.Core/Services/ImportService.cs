@@ -7,15 +7,16 @@ namespace Botica.Core.Services;
 
 public class ImportService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public ImportService(BoticaDbContext dbContext)
+    public ImportService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
     public async Task<int> ImportarCategoriasAsync(string rutaArchivo)
     {
+        await using var db = await _fabrica.CreateDbContextAsync();
         using var libro = new XLWorkbook(rutaArchivo);
         var hoja = libro.Worksheet(1);
         var importados = 0;
@@ -28,13 +29,14 @@ public class ImportService
                 continue;
             }
 
-            var existente = await _dbContext.Categorias.FirstOrDefaultAsync(c => c.Nombre == nombre);
+            var existente = db.Categorias.Local.FirstOrDefault(c => c.Nombre == nombre)
+                            ?? await db.Categorias.FirstOrDefaultAsync(c => c.Nombre == nombre);
             if (existente is not null)
             {
                 continue;
             }
 
-            _dbContext.Categorias.Add(new Categoria
+            db.Categorias.Add(new Categoria
             {
                 Nombre = nombre,
                 Descripcion = fila.Cell(2).GetString().Trim()
@@ -42,12 +44,13 @@ public class ImportService
             importados++;
         }
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
         return importados;
     }
 
     public async Task<int> ImportarLaboratoriosAsync(string rutaArchivo)
     {
+        await using var db = await _fabrica.CreateDbContextAsync();
         using var libro = new XLWorkbook(rutaArchivo);
         var hoja = libro.Worksheet(1);
         var importados = 0;
@@ -60,22 +63,24 @@ public class ImportService
                 continue;
             }
 
-            var existente = await _dbContext.Laboratorios.FirstOrDefaultAsync(l => l.Nombre == nombre);
+            var existente = db.Laboratorios.Local.FirstOrDefault(l => l.Nombre == nombre)
+                            ?? await db.Laboratorios.FirstOrDefaultAsync(l => l.Nombre == nombre);
             if (existente is not null)
             {
                 continue;
             }
 
-            _dbContext.Laboratorios.Add(new Laboratorio { Nombre = nombre });
+            db.Laboratorios.Add(new Laboratorio { Nombre = nombre });
             importados++;
         }
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
         return importados;
     }
 
     public async Task<int> ImportarProveedoresAsync(string rutaArchivo)
     {
+        await using var db = await _fabrica.CreateDbContextAsync();
         using var libro = new XLWorkbook(rutaArchivo);
         var hoja = libro.Worksheet(1);
         var importados = 0;
@@ -88,7 +93,7 @@ public class ImportService
                 continue;
             }
 
-            _dbContext.Proveedores.Add(new Proveedor
+            db.Proveedores.Add(new Proveedor
             {
                 RazonSocial = razonSocial,
                 Ruc = fila.Cell(2).GetString().Trim(),
@@ -98,12 +103,13 @@ public class ImportService
             importados++;
         }
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
         return importados;
     }
 
     public async Task<int> ImportarProductosAsync(string rutaArchivo)
     {
+        await using var db = await _fabrica.CreateDbContextAsync();
         // Columnas esperadas: Codigo, Nombre, PrecioCompra, PrecioVenta, StockMinimo, StockActual
         using var libro = new XLWorkbook(rutaArchivo);
         var hoja = libro.Worksheet(1);
@@ -118,25 +124,34 @@ public class ImportService
                 continue;
             }
 
-            var existente = await _dbContext.Productos.FirstOrDefaultAsync(p => p.Codigo == codigo);
+            var existente = db.Productos.Local.FirstOrDefault(p => p.Codigo == codigo)
+                            ?? await db.Productos.FirstOrDefaultAsync(p => p.Codigo == codigo);
             if (existente is not null)
             {
                 continue;
             }
 
-            _dbContext.Productos.Add(new Producto
+            // Filas con números inválidos o negativos se omiten.
+            if (!fila.Cell(3).TryGetValue(out decimal precioCompra) || !fila.Cell(4).TryGetValue(out decimal precioVenta) ||
+                !fila.Cell(5).TryGetValue(out int stockMinimo) || !fila.Cell(6).TryGetValue(out int stockActual) ||
+                precioCompra < 0 || precioVenta <= 0 || stockMinimo < 0 || stockActual < 0)
+            {
+                continue;
+            }
+
+            db.Productos.Add(new Producto
             {
                 Codigo = codigo,
                 Nombre = nombre,
-                PrecioCompra = fila.Cell(3).GetValue<decimal>(),
-                PrecioVenta = fila.Cell(4).GetValue<decimal>(),
-                StockMinimo = fila.Cell(5).GetValue<int>(),
-                StockActual = fila.Cell(6).GetValue<int>()
+                PrecioCompra = precioCompra,
+                PrecioVenta = precioVenta,
+                StockMinimo = stockMinimo,
+                StockActual = stockActual
             });
             importados++;
         }
 
-        await _dbContext.SaveChangesAsync();
+        await db.SaveChangesAsync();
         return importados;
     }
 }

@@ -1,3 +1,5 @@
+using System.ComponentModel.DataAnnotations.Schema;
+
 namespace Botica.Core.Entities;
 
 public class Producto
@@ -21,6 +23,13 @@ public class Producto
     public bool RequiereReceta { get; set; }
     public bool Activo { get; set; } = true;
     public DateTime FechaCreacion { get; set; } = DateTime.Now;
+
+    /// <summary>Unidades en lotes vencidos (se calcula al buscar para vender; no se guarda).</summary>
+    [NotMapped]
+    public int StockVencido { get; set; }
+
+    [NotMapped]
+    public int StockVendible => Math.Max(StockActual - StockVencido, 0);
 
     public ICollection<DetalleVenta> DetallesVenta { get; set; } = new List<DetalleVenta>();
     public ICollection<Lote> Lotes { get; set; } = new List<Lote>();

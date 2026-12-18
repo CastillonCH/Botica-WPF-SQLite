@@ -2,16 +2,22 @@ namespace Botica.Core.Data;
 
 public static class BoticaDbPath
 {
-    public static string GetDefaultDbPath()
+    private static string? _carpetaDatos;
+
+    /// <summary>Carpeta con la base de datos, respaldos y registro de errores.</summary>
+    public static string CarpetaDatos
     {
-        var carpeta = Path.Combine(
-            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-            "Botica");
-
-        Directory.CreateDirectory(carpeta);
-
-        return Path.Combine(carpeta, "botica.db");
+        get
+        {
+            var carpeta = _carpetaDatos ?? Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Botica");
+            Directory.CreateDirectory(carpeta);
+            return carpeta;
+        }
+        set => _carpetaDatos = value;
     }
+
+    public static string GetDefaultDbPath() => Path.Combine(CarpetaDatos, "botica.db");
 
     public static string GetDefaultConnectionString() => $"Data Source={GetDefaultDbPath()}";
 }

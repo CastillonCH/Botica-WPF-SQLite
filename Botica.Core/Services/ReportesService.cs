@@ -7,16 +7,17 @@ namespace Botica.Core.Services;
 
 public class ReportesService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public ReportesService(BoticaDbContext dbContext)
+    public ReportesService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
     public async Task<List<Venta>> VentasDetalladoAsync(DateTime desde, DateTime hasta)
     {
-        return await _dbContext.Ventas
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Ventas
             .Include(v => v.Usuario)
             .Where(v => v.Estado == EstadoVenta.Emitida && v.FechaHora >= desde && v.FechaHora < hasta.AddDays(1))
             .OrderByDescending(v => v.FechaHora)
@@ -25,7 +26,8 @@ public class ReportesService
 
     public async Task<List<VentaPorProductoDto>> VentasPorProductoAsync(DateTime desde, DateTime hasta)
     {
-        var detalles = await _dbContext.DetallesVenta
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var detalles = await db.DetallesVenta
             .Include(d => d.Producto)
             .Where(d => d.Venta.Estado == EstadoVenta.Emitida && d.Venta.FechaHora >= desde &&
                         d.Venta.FechaHora < hasta.AddDays(1))
@@ -45,7 +47,8 @@ public class ReportesService
 
     public async Task<List<VentaPorUsuarioDto>> VentasPorUsuarioAsync(DateTime desde, DateTime hasta)
     {
-        var ventas = await _dbContext.Ventas
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var ventas = await db.Ventas
             .Include(v => v.Usuario)
             .Where(v => v.Estado == EstadoVenta.Emitida && v.FechaHora >= desde && v.FechaHora < hasta.AddDays(1))
             .ToListAsync();
@@ -64,7 +67,8 @@ public class ReportesService
 
     public async Task<List<Compra>> ComprasDetalladoAsync(DateTime desde, DateTime hasta)
     {
-        return await _dbContext.Compras
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Compras
             .Include(c => c.Proveedor)
             .Where(c => c.FechaCompra >= desde && c.FechaCompra < hasta.AddDays(1))
             .OrderByDescending(c => c.FechaCompra)
@@ -73,7 +77,8 @@ public class ReportesService
 
     public async Task<List<CompraPorProveedorDto>> ComprasPorProveedorAsync(DateTime desde, DateTime hasta)
     {
-        var compras = await _dbContext.Compras
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var compras = await db.Compras
             .Include(c => c.Proveedor)
             .Where(c => c.FechaCompra >= desde && c.FechaCompra < hasta.AddDays(1))
             .ToListAsync();
@@ -92,7 +97,8 @@ public class ReportesService
 
     public async Task<List<GananciaPorDiaDto>> GananciasPorDiaAsync(DateTime desde, DateTime hasta)
     {
-        var detalles = await _dbContext.DetallesVenta
+        await using var db = await _fabrica.CreateDbContextAsync();
+        var detalles = await db.DetallesVenta
             .Include(d => d.Producto)
             .Include(d => d.Venta)
             .Where(d => d.Venta.Estado == EstadoVenta.Emitida && d.Venta.FechaHora >= desde &&
@@ -105,8 +111,8 @@ public class ReportesService
             {
                 Fecha = g.Key,
                 Ventas = g.Sum(d => d.Subtotal),
-                CostoEstimado = g.Sum(d => d.Cantidad * d.Producto.PrecioCompra),
-                Ganancia = g.Sum(d => d.Subtotal) - g.Sum(d => d.Cantidad * d.Producto.PrecioCompra)
+                CostoEstimado = g.Sum(d => d.Cantidad * (d.CostoUnitario > 0 ? d.CostoUnitario : d.Producto.PrecioCompra)),
+                Ganancia = g.Sum(d => d.Subtotal) - g.Sum(d => d.Cantidad * (d.CostoUnitario > 0 ? d.CostoUnitario : d.Producto.PrecioCompra))
             })
             .OrderBy(g => g.Fecha)
             .ToList();
@@ -114,7 +120,8 @@ public class ReportesService
 
     public async Task<List<Producto>> StockActualAsync()
     {
-        return await _dbContext.Productos
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Productos
             .Include(p => p.Categoria)
             .Include(p => p.Laboratorio)
             .Where(p => p.Activo)
@@ -124,7 +131,8 @@ public class ReportesService
 
     public async Task<List<Producto>> StockBajoAsync()
     {
-        return await _dbContext.Productos
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Productos
             .Where(p => p.Activo && p.StockActual > 0 && p.StockActual <= p.StockMinimo)
             .OrderBy(p => p.Nombre)
             .ToListAsync();
@@ -132,7 +140,8 @@ public class ReportesService
 
     public async Task<List<Producto>> AgotadosAsync()
     {
-        return await _dbContext.Productos
+        await using var db = await _fabrica.CreateDbContextAsync();
+        return await db.Productos
             .Where(p => p.Activo && p.StockActual == 0)
             .OrderBy(p => p.Nombre)
             .ToListAsync();

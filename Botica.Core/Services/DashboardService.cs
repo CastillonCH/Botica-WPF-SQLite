@@ -6,20 +6,21 @@ namespace Botica.Core.Services;
 
 public class DashboardService
 {
-    private readonly BoticaDbContext _dbContext;
+    private readonly IDbContextFactory<BoticaDbContext> _fabrica;
 
-    public DashboardService(BoticaDbContext dbContext)
+    public DashboardService(IDbContextFactory<BoticaDbContext> fabrica)
     {
-        _dbContext = dbContext;
+        _fabrica = fabrica;
     }
 
     public async Task<DashboardResumen> ObtenerResumenAsync()
     {
+        await using var db = await _fabrica.CreateDbContextAsync();
         var hoy = DateTime.Now.Date;
         var inicioMes = new DateTime(hoy.Year, hoy.Month, 1);
         var limiteVencimiento = hoy.AddDays(90);
 
-        var ventasEmitidas = _dbContext.Ventas.Where(v => v.Estado == EstadoVenta.Emitida);
+        var ventasEmitidas = db.Ventas.Where(v => v.Estado == EstadoVenta.Emitida);
 
         // SQLite no soporta SUM sobre columnas decimal a nivel de SQL: se trae la
         // lista y se suma en memoria.
@@ -33,28 +34,28 @@ public class DashboardService
             .Select(v => v.Total)
             .ToListAsync()).Sum();
 
-        var comprasDelMes = (await _dbContext.Compras
+        var comprasDelMes = (await db.Compras
             .Where(c => c.FechaCompra >= inicioMes)
             .Select(c => c.Total)
             .ToListAsync()).Sum();
 
-        var detallesDelMes = await _dbContext.DetallesVenta
+        var detallesDelMes = await db.DetallesVenta
             .Include(d => d.Producto)
             .Where(d => d.Venta.Estado == EstadoVenta.Emitida && d.Venta.FechaHora >= inicioMes)
             .ToListAsync();
 
-        var gananciaDelMes = detallesDelMes.Sum(d => d.Subtotal - (d.Cantidad * d.Producto.PrecioCompra));
+        var gananciaDelMes = detallesDelMes.Sum(d => d.Subtotal - (d.Cantidad * (d.CostoUnitario > 0 ? d.CostoUnitario : d.Producto.PrecioCompra)));
 
-        var productosStockBajo = await _dbContext.Productos
+        var productosStockBajo = await db.Productos
             .CountAsync(p => p.Activo && p.StockActual > 0 && p.StockActual <= p.StockMinimo);
 
-        var productosAgotados = await _dbContext.Productos
+        var productosAgotados = await db.Productos
             .CountAsync(p => p.Activo && p.StockActual == 0);
 
-        var productosProximosAVencer = await _dbContext.Lotes
+        var productosProximosAVencer = await db.Lotes
             .CountAsync(l => l.CantidadActual > 0 && l.FechaVencimiento >= hoy && l.FechaVencimiento <= limiteVencimiento);
 
-        var productosVencidos = await _dbContext.Lotes
+        var productosVencidos = await db.Lotes
             .CountAsync(l => l.CantidadActual > 0 && l.FechaVencimiento < hoy);
 
         var productosMasVendidos = detallesDelMes
@@ -69,7 +70,7 @@ public class DashboardService
             .Take(5)
             .ToListAsync();
 
-        var ultimasCompras = await _dbContext.Compras
+        var ultimasCompras = await db.Compras
             .Include(c => c.Proveedor)
             .OrderByDescending(c => c.FechaCompra)
             .Take(5)
